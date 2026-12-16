@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AppointmentProducerModule } from '../../../worker/appointment/appointment-producer.module';
 import { AppointmentController } from './appointment.controller';
 import { Appointment } from './appointment.entity';
 import { CancelAppointmentHandler } from './cqrs/commands/cancel-appointment.command';
@@ -12,7 +13,7 @@ import { GetAppointmentHandler } from './cqrs/queries/get-appointment.query';
 import { ListAppointmentsHandler } from './cqrs/queries/list-appointments.query';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Appointment])],
+  imports: [TypeOrmModule.forFeature([Appointment]), AppointmentProducerModule],
   controllers: [AppointmentController],
   providers: [
     CreateAppointmentHandler,

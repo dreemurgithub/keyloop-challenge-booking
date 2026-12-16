@@ -4,8 +4,10 @@ A multi-tenant service-appointment booking API built with NestJS, CQRS, TypeORM 
 
 ```bash
 npm install
+npm run infra:up     # start Redis and Kafka in Docker (see "Infrastructure" below)
 npm run db:create    # create data/booking.sqlite (override with DB_PATH) and apply all migrations
 npm run start:dev    # applies pending migrations, then runs src/main.ts with ts-node in watch mode on :3000
+npm run start:worker:dev  # runs the queue worker process (src/worker/main.ts) in watch mode
 npm run typecheck
 npm run seed         # applies pending migrations, then adds demo tenants that don't exist yet
 npm run seed -- --reset   # wipe the DB first, then seed
@@ -13,6 +15,65 @@ npm run seed -- --reset   # wipe the DB first, then seed
 
 All dev scripts run the TypeScript sources directly through `ts-node`, so there is no build step.
 `npm run build` / `npm start` are only for running the compiled `dist/`.
+
+## Infrastructure (Docker)
+
+`docker-compose.yml` runs Redis (for BullMQ) and a single-node Kafka (KRaft, no ZooKeeper).
+They are published on **non-default host ports**, so they don't clash with a Redis or Kafka
+installed directly on the machine:
+
+| Service | Host port (default) | Inside Docker | Override with |
+|---------|---------------------|---------------|---------------|
+| Redis   | `localhost:6380`    | `redis:6379`  | `REDIS_PORT`  |
+| Kafka   | `localhost:9094`    | `kafka:9092`  | `KAFKA_PORT`  |
+
+```bash
+npm run infra:up     # docker compose up -d --wait (waits until both are healthy)
+npm run infra:down   # stop them; data stays in the named volumes
+docker compose down -v   # stop them and delete their data
+```
+
+The same commands work on Linux (Docker Engine), Windows and macOS (Docker Desktop). The compose file
+uses only port mappings and named volumes, with no host networking and no bind mounts.
+If you change a port, set the same variable for the app too, e.g. `REDIS_PORT=6390` for both
+`docker compose` and `npm run start:dev`.
+
+The app reads `REDIS_HOST` (default `localhost`), `REDIS_PORT` (default `6380`) and `KAFKA_BROKERS`
+(default `localhost:9094`, comma-separated) from `src/shared/queue/queue.config.ts`.
+Kafka is only provisioned for now. No code produces or consumes Kafka topics yet.
+
+## Background jobs (BullMQ)
+
+Jobs run in a **separate worker process**, not in the API. The API only adds jobs to queues.
+
+```
+src/worker/
+  main.ts                 worker entry point (Nest application context, no HTTP)
+  worker.module.ts        TypeORM + Redis connection + the worker modules
+  <name>/
+    <name>.queue.ts           queue name, job names, job payload type
+    <name>.producer.ts        adds jobs to the queue (used by the API)
+    <name>.process.ts         the BullMQ processor: runs the handler matching the job name
+    <name>.service.ts         database operations the handlers use
+    <name>-producer.module.ts registers the queue + producer; imported by the API module
+    <name>-worker.module.ts   registers the queue + processor + service; loaded only by the worker
+```
+
+The `appointment` queue is set up. Every job carries `{ tenantId, appointmentId }`. Jobs store ids only
+and reload state when they run, and every DB read goes through the job's `tenantId`.
+The job id is `<name>:<tenantId>:<appointmentId>`, so the same task isn't queued twice for one
+appointment. Defaults: 3 attempts with exponential backoff. A job whose name has no handler fails
+at once without retrying.
+
+There are **no tasks yet**. To add one:
+
+1. Add a name to `AppointmentJobName` in `appointment.queue.ts`, e.g. `SendReminder: 'send-reminder'`.
+2. Add its handler to the `handlers` map in `appointment.process.ts`. Put DB access in `appointment.service.ts`.
+3. Inject `AppointmentProducer` where the job should be created and call
+   `enqueue(AppointmentJobName.SendReminder, { tenantId, appointmentId })`.
+
+Both the API and the worker need Redis running. The worker opens the same SQLite file as the API.
+SQLite allows one writer at a time across processes, and `UnitOfWork` only queues writes within one process.
 
 ## Database & migrations
 
@@ -105,6 +166,8 @@ src/shared/
   tenancy/        TenantGuard, @CurrentTenant()
   time/           timezone helpers (luxon)
   modules/<name>/ entity, controller, dto/, cqrs/commands/*.command.ts, cqrs/queries/*.query.ts
+  queue/          shared BullMQ (Redis) connection and Redis/Kafka settings
+src/worker/       worker process: queue producers, processors and their DB services
 ```
 
 Each command or query has its own file, together with its handler.

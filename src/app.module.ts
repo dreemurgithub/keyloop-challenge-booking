@@ -3,6 +3,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { dataSourceOptions } from './shared/database/data-source';
 import { DatabaseModule } from './shared/database/database.module';
+import { QueueModule } from './shared/queue/queue.module';
 import { AppointmentModule } from './shared/modules/appointment/appointment.module';
 import { CustomerModule } from './shared/modules/customer/customer.module';
 import { DealershipModule } from './shared/modules/dealership/dealership.module';
@@ -18,6 +19,7 @@ import { VehicleModule } from './shared/modules/vehicle/vehicle.module';
     TypeOrmModule.forRoot({ ...dataSourceOptions, autoLoadEntities: true }),
     CqrsModule.forRoot(),
     DatabaseModule,
+    QueueModule,
     TenantModule,
     DealershipModule,
     ServiceBayModule,
