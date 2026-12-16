@@ -15,4 +15,9 @@ export default defineConfig({
       },
     },
   },
+  // `vite preview` serves the built dist/ (PM2 app booking-fe). It reuses server.proxy above.
+  preview: {
+    port: 3001,
+    strictPort: true,
+  },
 });

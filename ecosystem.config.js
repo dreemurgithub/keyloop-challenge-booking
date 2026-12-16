@@ -1,4 +1,4 @@
-// PM2 processes. Build first: PM2 runs the compiled dist/ (npm run pm2:start builds for you).
+// PM2 processes. Build first: PM2 runs the compiled dist/ and fe/dist (npm run pm2:start builds both).
 // Redis must be up (npm run infra:up). The processes reach it through the port Docker publishes.
 //
 // Workers: one app per entry file src/worker/main/<group>.main.ts, which lists the group's queues.
@@ -28,6 +28,19 @@ module.exports = {
       autorestart: true,
       max_memory_restart: '300M',
       env: { NODE_ENV: 'production', PORT: '3000', ...redis },
+    },
+    {
+      name: 'booking-fe',
+      cwd: `${__dirname}/fe`,
+      // Runs vite's JS entry with node (not `npm run preview`), so it works the same on Windows.
+      // Serves the built fe/dist on :3001 and proxies /api/* to the API on :3000.
+      script: 'node_modules/vite/bin/vite.js',
+      args: 'preview',
+      instances: 1,
+      exec_mode: 'fork',
+      autorestart: true,
+      max_memory_restart: '200M',
+      env: { NODE_ENV: 'production', API_TARGET: 'http://localhost:3000' },
     },
     {
       ...worker,

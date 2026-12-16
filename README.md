@@ -76,14 +76,16 @@ Right now: `worker-appointment` × 2 instances × 5 = at most 10 appointment job
 ### PM2
 
 `ecosystem.config.js` lists every process: `booking-api` (1 instance; keep it at 1 because of SQLite),
+`booking-fe` (`vite preview` of the built `fe/dist` on :3001, proxying `/api/*` to :3000),
 `worker-appointment` (2) and `worker-reserved` (1). They run in fork mode. PM2 runs on the host and
 reaches Redis through the port Docker publishes, `localhost:6380`. PM2 is a dev dependency, so it
-works on Windows too without a global install. PM2 runs the compiled `dist/`. `pm2:start` and
-`pm2:restart` build first. `dist/main.js` doesn't run migrations, so run `npm run db:migrate` after a schema change.
+works on Windows too without a global install. PM2 runs the compiled `dist/` and `fe/dist/`. `pm2:start` and
+`pm2:restart` build both first: `npm run build:all` runs `build` (backend, `tsc` → `dist/`) then `build:fe`
+(`cd fe && npm run build` → `fe/dist/`). `dist/main.js` doesn't run migrations, so run `npm run db:migrate` after a schema change.
 
 ```bash
 npm run infra:up      # Redis + Kafka first
-npm run pm2:start     # build, then start the API and every worker
+npm run pm2:start     # build backend + frontend, then start the API, the frontend and every worker
 npm run pm2:status
 npm run pm2:logs
 npm run pm2:restart   # build, then restart them
