@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { CREATE_DISABLED, CREATE_DISABLED_TITLE } from '../demo';
 import { useTenants } from '../tenant-context';
 import { CreateTenantForm } from './CreateTenantForm';
 
@@ -31,8 +30,6 @@ export function TenantBar() {
       {tenant && <span className="muted">Times shown in {tenant.timezone}</span>}
       <button
         className="secondary"
-        disabled={CREATE_DISABLED}
-        title={CREATE_DISABLED ? CREATE_DISABLED_TITLE : undefined}
         onClick={() => setCreating((c) => !c)}
       >
         {creating ? 'Close' : '+ New tenant'}
