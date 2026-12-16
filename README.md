@@ -55,6 +55,11 @@ npm run typecheck
 The API client (`fe/src/api/client.ts`) is typed from the generated OpenAPI schema using `openapi-fetch`.
 After you change a DTO or entity, run `gen:api` so the frontend picks up the change.
 
+`gen:api` is for development only. It fetches the spec from a backend running locally at
+`http://localhost:3000/docs/json` and rewrites `fe/src/api/schema.d.ts`, so start the backend first.
+The generated file is committed, and neither the build nor the dev server runs `gen:api`. It produces
+types only, with no runtime code. Don't edit `schema.d.ts` by hand: the next run overwrites it.
+
 Pages have their own URLs (`react-router`, paths in `fe/src/routes.ts`): `/book`, `/appointments` and
 `/setup/{dealerships,service-types,service-bays,technicians,customers,vehicles}`. List pages keep the
 page number and filters in the query string, e.g. `/appointments?dealershipId=…&page=2`.
