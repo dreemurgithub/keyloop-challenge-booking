@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
-import { Command, CommandHandler, ICommandHandler } from '@nestjs/cqrs';
+import { Command, CommandHandler, ICommandHandler, QueryBus } from '@nestjs/cqrs';
 import { findInTenantOrFail } from '../../../../database/find-in-tenant';
 import { UnitOfWork } from '../../../../database/unit-of-work';
 import { TenantContext } from '../../../../tenancy/tenant-context';
@@ -11,7 +11,8 @@ import { Vehicle } from '../../../vehicle/vehicle.entity';
 import { AppointmentStatus } from '../../appointment-status.enum';
 import { Appointment } from '../../appointment.entity';
 import { AppointmentView, toAppointmentView } from '../../appointment.view';
-import { AvailabilityService } from '../../availability.service';
+import { FindFreeQualifiedTechniciansQuery } from '../queries/find-free-qualified-technicians.query';
+import { FindFreeServiceBaysQuery } from '../queries/find-free-service-bays.query';
 
 export class CreateAppointmentCommand extends Command<AppointmentView> {
   constructor(
@@ -39,7 +40,7 @@ export class CreateAppointmentCommand extends Command<AppointmentView> {
 export class CreateAppointmentHandler implements ICommandHandler<CreateAppointmentCommand> {
   constructor(
     private readonly unitOfWork: UnitOfWork,
-    private readonly availability: AvailabilityService,
+    private readonly queryBus: QueryBus,
   ) {}
 
   async execute(command: CreateAppointmentCommand): Promise<AppointmentView> {
@@ -69,14 +70,14 @@ export class CreateAppointmentHandler implements ICommandHandler<CreateAppointme
       const end = addMinutes(start, serviceType.durationMinutes);
       const window = { tenantId, dealershipId, start, end };
 
-      const [bay] = await this.availability.findFreeServiceBays(manager, window);
+      const [bay] = await this.queryBus.execute(
+        new FindFreeServiceBaysQuery(window, manager),
+      );
       if (!bay) {
         throw new ConflictException('No service bay is available for the requested time');
       }
-      const [technician] = await this.availability.findFreeQualifiedTechnicians(
-        manager,
-        window,
-        serviceTypeId,
+      const [technician] = await this.queryBus.execute(
+        new FindFreeQualifiedTechniciansQuery(window, serviceTypeId, manager),
       );
       if (!technician) {
         throw new ConflictException(

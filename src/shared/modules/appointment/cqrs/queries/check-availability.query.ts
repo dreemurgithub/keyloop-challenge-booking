@@ -1,4 +1,4 @@
-import { IQueryHandler, Query, QueryHandler } from '@nestjs/cqrs';
+import { IQueryHandler, Query, QueryBus, QueryHandler } from '@nestjs/cqrs';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { findInTenantOrFail } from '../../../../database/find-in-tenant';
@@ -6,8 +6,9 @@ import { TenantContext } from '../../../../tenancy/tenant-context';
 import { addMinutes, parseInTimezone, toLocalIso } from '../../../../time/time';
 import { Dealership } from '../../../dealership/dealership.entity';
 import { ServiceType } from '../../../service-type/service-type.entity';
-import { AvailabilityService } from '../../availability.service';
 import { AvailabilityResult } from '../../dto/availability-result.dto';
+import { FindFreeQualifiedTechniciansQuery } from './find-free-qualified-technicians.query';
+import { FindFreeServiceBaysQuery } from './find-free-service-bays.query';
 
 /** Read-only preview of what CreateAppointmentCommand would find. */
 export class CheckAvailabilityQuery extends Query<AvailabilityResult> {
@@ -25,7 +26,7 @@ export class CheckAvailabilityQuery extends Query<AvailabilityResult> {
 export class CheckAvailabilityHandler implements IQueryHandler<CheckAvailabilityQuery> {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    private readonly availability: AvailabilityService,
+    private readonly queryBus: QueryBus,
   ) {}
 
   async execute(query: CheckAvailabilityQuery): Promise<AvailabilityResult> {
@@ -46,8 +47,8 @@ export class CheckAvailabilityHandler implements IQueryHandler<CheckAvailability
     const window = { tenantId: tenant.id, dealershipId, start, end };
 
     const [bays, technicians] = await Promise.all([
-      this.availability.findFreeServiceBays(manager, window),
-      this.availability.findFreeQualifiedTechnicians(manager, window, serviceTypeId),
+      this.queryBus.execute(new FindFreeServiceBaysQuery(window, manager)),
+      this.queryBus.execute(new FindFreeQualifiedTechniciansQuery(window, serviceTypeId, manager)),
     ]);
 
     return {
