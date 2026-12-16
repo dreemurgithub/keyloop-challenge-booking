@@ -1,0 +1,5 @@
+ - The project use a basic Nestjs - Typescript - Sqlite.
+ - Each entity need a tenantId, we will have a tenant seperation
+ - The CQRS module will be in the shared/modules/$module_name/cqrs
+ - Each command/query shall live in 1 file alone, 1 file should not have multiple query/command
+ - Run typecheck command on finish

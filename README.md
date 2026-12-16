@@ -1,0 +1,51 @@
+# Keyloop service booking
+
+A multi-tenant service-appointment booking API built with NestJS, CQRS, TypeORM and SQLite.
+
+```bash
+npm install
+npm run start:dev    # http://localhost:3000, DB at data/booking.sqlite (override with DB_PATH)
+npm run typecheck
+```
+
+## Tenancy
+
+- `POST /tenants` `{ companyName, timezone }` creates a tenant. `timezone` is an IANA zone, such as `Europe/London`.
+- Every other endpoint requires an `x-tenant-id: <tenant uuid>` header.
+  `TenantGuard` rejects missing, malformed or unknown ids.
+- Every entity except `Tenant` extends `TenantScopedEntity` (`id`, `createdAt`, `updatedAt`, `deletedAt`, `tenantId`),
+  and every query filters by `tenantId`. An id from another tenant returns 404.
+- A `startTime` with an offset (`2030-01-07T09:00:00Z`) is used as given. A `startTime` without one
+  (`2030-01-07T09:00`) is read as local time in the tenant's timezone. Times are stored in UTC.
+  Responses add `startTimeLocal` and `endTimeLocal` in the tenant's timezone.
+
+## Booking flow
+
+1. Set up resources: `POST /dealerships`, `/service-types` (`durationMinutes`), `/service-bays`, `/technicians`
+   (`serviceTypeIds` = qualifications), `/customers`, `/vehicles`.
+2. `GET /appointments/availability?dealershipId=&serviceTypeId=&startTime=` previews the free bays and the
+   free qualified technicians.
+3. `POST /appointments` `{ customerId, vehicleId, serviceTypeId, dealershipId, startTime, notes? }` does the following
+   in a single transaction:
+   - checks that every reference exists in the tenant and that the vehicle belongs to the customer
+   - finds a service bay **and** a qualified technician with no confirmed appointment overlapping
+     `[start, start + duration)`. Back-to-back appointments are allowed.
+   - saves a `CONFIRMED` appointment that holds both. It returns `409` if no bay or no qualified technician is free.
+4. `GET /appointments`, `GET /appointments/:id` (with relations), `POST /appointments/:id/cancel` (frees the slot).
+
+**Concurrency:** `UnitOfWork` runs write transactions one at a time. SQLite has a single writer, and
+TypeORM's SQLite driver shares one connection. So no booking can commit between another booking's
+availability check and its insert. A multi-instance deployment on Postgres would need row locks or an
+exclusion constraint instead.
+
+## Layout
+
+```
+src/shared/
+  database/       BaseEntity, TenantScopedEntity, UnitOfWork, findInTenantOrFail
+  tenancy/        TenantGuard, @CurrentTenant()
+  time/           timezone helpers (luxon)
+  modules/<name>/ entity, controller, dto/, cqrs/commands/*.command.ts, cqrs/queries/*.query.ts
+```
+
+Each command or query has its own file, together with its handler.
