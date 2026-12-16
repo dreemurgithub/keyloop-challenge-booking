@@ -1,5 +1,8 @@
 export const APPOINTMENT_QUEUE = 'appointment';
 
+/** How many appointment jobs one worker process runs at the same time. */
+export const APPOINTMENT_CONCURRENCY = 5;
+
 /**
  * Job names on the appointment queue. Each name needs a handler in AppointmentProcessor.
  * Empty for now: no tasks yet. Add entries like `SendReminder: 'send-reminder'`.

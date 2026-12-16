@@ -1,13 +1,18 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
-import { APPOINTMENT_QUEUE, AppointmentJobData, AppointmentJobName } from './appointment.queue';
+import {
+  APPOINTMENT_CONCURRENCY,
+  APPOINTMENT_QUEUE,
+  AppointmentJobData,
+  AppointmentJobName,
+} from './appointment.queue';
 import { AppointmentService } from './appointment.service';
 
 type JobHandler = (job: Job<AppointmentJobData>) => Promise<unknown>;
 
 /** Runs appointment jobs: picks the handler by job name. */
-@Processor(APPOINTMENT_QUEUE)
+@Processor(APPOINTMENT_QUEUE, { concurrency: APPOINTMENT_CONCURRENCY })
 export class AppointmentProcessor extends WorkerHost {
   private readonly logger = new Logger(AppointmentProcessor.name);
 

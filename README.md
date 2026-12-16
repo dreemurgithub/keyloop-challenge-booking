@@ -49,15 +49,50 @@ Jobs run in a **separate worker process**, not in the API. The API only adds job
 ```
 src/worker/
   main.ts                 worker entry point (Nest application context, no HTTP)
-  worker.module.ts        TypeORM + Redis connection + the worker modules
+  worker.config.ts        WORKER_GROUPS: which queues each worker group consumes
+  worker.module.ts        TypeORM + Redis connection + the queue modules of one group
   <name>/
-    <name>.queue.ts           queue name, job names, job payload type
+    <name>.queue.ts           queue name, concurrency, job names, job payload type
     <name>.producer.ts        adds jobs to the queue (used by the API)
     <name>.process.ts         the BullMQ processor: runs the handler matching the job name
     <name>.service.ts         database operations the handlers use
     <name>-producer.module.ts registers the queue + producer; imported by the API module
     <name>-worker.module.ts   registers the queue + processor + service; loaded only by the worker
 ```
+
+### Processes and concurrency
+
+- **Which queues a group consumes:** `WORKER_GROUPS` in `src/worker/worker.config.ts`, e.g.
+  `appointment: [AppointmentWorkerModule]`. The `reserved` group has no queue yet and idles until one is added.
+- **Processes per group:** `instances` of that group's app in `ecosystem.config.js`. The app sets
+  `WORKER_GROUP=<group>` so each process knows which queues to load.
+- **Jobs at once per process:** the queue's concurrency constant, e.g. `APPOINTMENT_CONCURRENCY` (5) in
+  `appointment.queue.ts`.
+
+Right now: `worker-appointment` × 2 instances × 5 = at most 10 appointment jobs at the same time, and
+`worker-reserved` × 1.
+
+### PM2
+
+`ecosystem.config.js` lists every process: `booking-api` (1 instance; keep it at 1 because of SQLite),
+`worker-appointment` (2) and `worker-reserved` (1). They run in fork mode. PM2 runs on the host and
+reaches Redis through the port Docker publishes, `localhost:6380`. PM2 is a dev dependency, so it
+works on Windows too without a global install. PM2 runs the compiled `dist/`. `pm2:start` and
+`pm2:restart` build first. `dist/main.js` doesn't run migrations, so run `npm run db:migrate` after a schema change.
+
+```bash
+npm run infra:up      # Redis + Kafka first
+npm run pm2:start     # build, then start the API and every worker
+npm run pm2:status
+npm run pm2:logs
+npm run pm2:restart   # build, then restart them
+npm run pm2:stop      # stop them; pm2:delete removes them from PM2
+```
+
+To add a group: add it to `WORKER_GROUPS`, then add an app with `WORKER_GROUP: '<group>'` and its
+`instances` to `ecosystem.config.js`.
+
+`npm run start:worker:dev` runs a single process without `WORKER_GROUP`. It consumes every queue, for development.
 
 The `appointment` queue is set up. Every job carries `{ tenantId, appointmentId }`. Jobs store ids only
 and reload state when they run, and every DB read goes through the job's `tenantId`.
@@ -167,7 +202,7 @@ src/shared/
   time/           timezone helpers (luxon)
   modules/<name>/ entity, controller, dto/, cqrs/commands/*.command.ts, cqrs/queries/*.query.ts
   queue/          shared BullMQ (Redis) connection and Redis/Kafka settings
-src/worker/       worker process: queue producers, processors and their DB services
+src/worker/       worker processes: groups config, queue producers, processors and their DB services
 ```
 
 Each command or query has its own file, together with its handler.

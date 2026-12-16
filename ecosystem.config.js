@@ -1,0 +1,46 @@
+// PM2 processes. Build first: PM2 runs the compiled dist/ (npm run pm2:start builds for you).
+// Redis must be up (npm run infra:up). The processes reach it through the port Docker publishes.
+//
+// Workers: one app per group in WORKER_GROUPS (src/worker/worker.config.ts). `instances` is how
+// many processes consume that group's queues; Redis spreads the jobs between them.
+// Jobs at once inside one process: the queue's *_CONCURRENCY constant.
+
+const redis = { REDIS_HOST: 'localhost', REDIS_PORT: '6380' };
+
+const worker = {
+  cwd: __dirname,
+  script: 'dist/worker/main.js',
+  exec_mode: 'fork',
+  autorestart: true,
+  max_memory_restart: '500M',
+  // Lets BullMQ finish the jobs in progress before PM2 kills the process.
+  kill_timeout: 30000,
+};
+
+module.exports = {
+  apps: [
+    {
+      name: 'booking-api',
+      cwd: __dirname,
+      script: 'dist/main.js',
+      // Keep 1: SQLite, and UnitOfWork only orders writes inside one process.
+      instances: 1,
+      exec_mode: 'fork',
+      autorestart: true,
+      max_memory_restart: '300M',
+      env: { NODE_ENV: 'production', PORT: '3000', ...redis },
+    },
+    {
+      ...worker,
+      name: 'worker-appointment',
+      instances: 2,
+      env: { NODE_ENV: 'production', WORKER_GROUP: 'appointment', ...redis },
+    },
+    {
+      ...worker,
+      name: 'worker-reserved',
+      instances: 1,
+      env: { NODE_ENV: 'production', WORKER_GROUP: 'reserved', ...redis },
+    },
+  ],
+};
