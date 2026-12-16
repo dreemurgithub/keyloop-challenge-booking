@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { api, Appointment, tenantHeader, unwrap } from '../api/client';
 import { Alert } from '../components/Alert';
 import { DayCalendar } from '../components/DayCalendar';
+import { PaymentPanel } from '../components/PaymentPanel';
 import { defaultDateInput, formatLocal } from '../format';
 import { useLoad } from '../hooks/useLoad';
 import { useSubmit } from '../hooks/useSubmit';
@@ -162,8 +163,14 @@ export function BookingPage() {
         </div>
         {booked && (
           <div className="card">
-            <Alert kind="success">Appointment confirmed</Alert>
+            <Alert kind="info">Appointment reserved. Pay to confirm it.</Alert>
             <AppointmentSummary appointment={booked} />
+            {/* A rejected payment cancels the appointment and frees its slot. */}
+            <PaymentPanel
+              key={booked.id}
+              appointmentId={booked.id}
+              onClosed={(status) => status === 'reject' && schedule.reload()}
+            />
           </div>
         )}
       </div>

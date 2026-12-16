@@ -219,6 +219,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/{id}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payment of an appointment (poll it while pending or failed) */
+        get: operations["PaymentController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}/payment/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay an appointment
+         * @description Sets the payment to pending and queues a pay job. About 3 seconds later it becomes success (the appointment is confirmed) or failed (pay again), at random.
+         */
+        post: operations["PaymentController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}/payment/wait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for more time to pay
+         * @description Queues a wait job: requestTime + 1. At 3 the payment is rejected and the appointment cancelled.
+         */
+        post: operations["PaymentController_wait"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{id}/payment/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse to pay: queues a reject job, which cancels the appointment */
+        post: operations["PaymentController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -496,7 +570,7 @@ export interface components {
              */
             endTime: string;
             /** @enum {string} */
-            status: "CONFIRMED" | "CANCELLED";
+            status: "PENDING_PAYMENT" | "CONFIRMED" | "CANCELLED";
             /** @example Customer waits on site */
             notes: string | null;
             /** @example Europe/London */
@@ -566,7 +640,7 @@ export interface components {
              * @example B1
              */
             shortName: string;
-            /** @description Confirmed appointments overlapping the day */
+            /** @description Confirmed and pending-payment appointments overlapping the day */
             busy: components["schemas"]["BusySlot"][];
         };
         ScheduledTechnician: {
@@ -579,7 +653,7 @@ export interface components {
              * @example B1
              */
             shortName: string;
-            /** @description Confirmed appointments overlapping the day */
+            /** @description Confirmed and pending-payment appointments overlapping the day */
             busy: components["schemas"]["BusySlot"][];
             /** @description Qualified for the requested service type (true when none was given) */
             qualified: boolean;
@@ -606,6 +680,27 @@ export interface components {
             page: number;
             /** @example 10 */
             limit: number;
+        };
+        Payment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            deletedAt: string | null;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            appointmentId: string;
+            /** @enum {string} */
+            status: "pending" | "failed" | "reject" | "success";
+            /**
+             * @description Starts at 1, +1 for each wait. At 3 the payment is rejected.
+             * @enum {number}
+             */
+            requestTime: 1 | 2 | 3;
         };
     };
     responses: never;
@@ -1402,6 +1497,181 @@ export interface operations {
                 content?: never;
             };
             /** @description Appointment is already cancelled */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentController_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant UUID */
+                "x-tenant-id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            /** @description Validation failed or tenant header missing/invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tenant or referenced record not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentController_pay: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant UUID */
+                "x-tenant-id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            /** @description Validation failed or tenant header missing/invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tenant or referenced record not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The payment is already success or reject */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentController_wait: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant UUID */
+                "x-tenant-id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payment before the change */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            /** @description Validation failed or tenant header missing/invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tenant or referenced record not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The payment is already success or reject */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentController_reject: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Tenant UUID */
+                "x-tenant-id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The payment before the change */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            /** @description Validation failed or tenant header missing/invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tenant or referenced record not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The payment is already success or reject */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -21,7 +21,7 @@ export class ScheduledResource {
   @ApiProperty({ example: 'B1', description: 'Initials of the name, numbers kept whole' })
   shortName: string;
 
-  @ApiProperty({ type: [BusySlot], description: 'Confirmed appointments overlapping the day' })
+  @ApiProperty({ type: [BusySlot], description: 'Confirmed and pending-payment appointments overlapping the day' })
   busy: BusySlot[];
 }
 

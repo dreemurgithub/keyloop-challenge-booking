@@ -1,6 +1,6 @@
 import { IQueryHandler, Query, QueryHandler } from '@nestjs/cqrs';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, LessThan, MoreThan } from 'typeorm';
+import { DataSource, In, LessThan, MoreThan } from 'typeorm';
 import { findInTenantOrFail } from '../../../../database/find-in-tenant';
 import { TenantContext } from '../../../../tenancy/tenant-context';
 import { shortName } from '../../../../text/short-name';
@@ -10,7 +10,7 @@ import { ServiceBay } from '../../../service-bay/service-bay.entity';
 import { ServiceType } from '../../../service-type/service-type.entity';
 import { TechnicianQualification } from '../../../technician/technician-qualification.entity';
 import { Technician } from '../../../technician/technician.entity';
-import { AppointmentStatus } from '../../appointment-status.enum';
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../appointment-status.enum';
 import { Appointment } from '../../appointment.entity';
 import { BusySlot, DayScheduleResult } from '../../dto/day-schedule-result.dto';
 
@@ -54,7 +54,7 @@ export class GetDayScheduleHandler implements IQueryHandler<GetDayScheduleQuery>
         where: {
           tenantId,
           dealershipId,
-          status: AppointmentStatus.CONFIRMED,
+          status: In([...ACTIVE_APPOINTMENT_STATUSES]),
           startTime: LessThan(end),
           endTime: MoreThan(start),
         },

@@ -2,11 +2,11 @@ import { IQueryHandler, Query, QueryHandler } from '@nestjs/cqrs';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
 import { ServiceBay } from '../../../service-bay/service-bay.entity';
-import { AppointmentStatus } from '../../appointment-status.enum';
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../appointment-status.enum';
 import { Appointment } from '../../appointment.entity';
 import { TimeWindow } from '../../availability-window';
 
-/** Service bays of a dealership with no confirmed appointment in the window. */
+/** Service bays of a dealership with no active appointment in the window. */
 export class FindFreeServiceBaysQuery extends Query<ServiceBay[]> {
   constructor(
     public readonly window: TimeWindow,
@@ -17,7 +17,7 @@ export class FindFreeServiceBaysQuery extends Query<ServiceBay[]> {
   }
 }
 
-/** Confirmed appointments holding `bay` during [:start, :end). */
+/** Active (confirmed or pending payment) appointments holding `bay` during [:start, :end). */
 function bayIsBooked(qb: SelectQueryBuilder<ServiceBay>): string {
   return qb
     .subQuery()
@@ -25,7 +25,7 @@ function bayIsBooked(qb: SelectQueryBuilder<ServiceBay>): string {
     .from(Appointment, 'a')
     .where('a.tenantId = bay.tenantId')
     .andWhere('a.serviceBayId = bay.id')
-    .andWhere('a.status = :confirmed')
+    .andWhere('a.status IN (:...activeStatuses)')
     .andWhere('a.startTime < :end')
     .andWhere('a.endTime > :start')
     .getQuery();
@@ -41,7 +41,7 @@ export class FindFreeServiceBaysHandler implements IQueryHandler<FindFreeService
       .where('bay.tenantId = :tenantId')
       .andWhere('bay.dealershipId = :dealershipId')
       .andWhere((qb) => `NOT EXISTS ${bayIsBooked(qb)}`)
-      .setParameters({ ...window, confirmed: AppointmentStatus.CONFIRMED })
+      .setParameters({ ...window, activeStatuses: ACTIVE_APPOINTMENT_STATUSES })
       .orderBy('bay.name', 'ASC')
       .getMany();
   }

@@ -6,8 +6,10 @@ import { NestFactory } from '@nestjs/core';
 import { CommandBus } from '@nestjs/cqrs';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DateTime } from 'luxon';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { AppModule } from '../app.module';
+import { AppointmentStatus } from '../shared/modules/appointment/appointment-status.enum';
+import { Appointment } from '../shared/modules/appointment/appointment.entity';
 import { CancelAppointmentCommand } from '../shared/modules/appointment/cqrs/commands/cancel-appointment.command';
 import { CreateAppointmentCommand } from '../shared/modules/appointment/cqrs/commands/create-appointment.command';
 import { CreateCustomerCommand } from '../shared/modules/customer/cqrs/commands/create-customer.command';
@@ -16,6 +18,8 @@ import { CreateServiceBayCommand } from '../shared/modules/service-bay/cqrs/comm
 import { CreateServiceTypeCommand } from '../shared/modules/service-type/cqrs/commands/create-service-type.command';
 import { CreateTechnicianCommand } from '../shared/modules/technician/cqrs/commands/create-technician.command';
 import { CreateTenantCommand } from '../shared/modules/tenant/cqrs/commands/create-tenant.command';
+import { PaymentStatus } from '../shared/modules/payment/payment-status.enum';
+import { Payment } from '../shared/modules/payment/payment.entity';
 import { Tenant } from '../shared/modules/tenant/tenant.entity';
 import { CreateVehicleCommand } from '../shared/modules/vehicle/cqrs/commands/create-vehicle.command';
 import { DB_PATH } from '../shared/database/data-source';
@@ -64,7 +68,7 @@ function nextWorkingDays(timezone: string, count: number): DateTime[] {
   return days;
 }
 
-async function seedTenant(bus: CommandBus, seed: TenantSeed, index: number) {
+async function seedTenant(bus: CommandBus, dataSource: DataSource, seed: TenantSeed, index: number) {
   const random = rng(1000 + index);
   const tenant = await bus.execute(new CreateTenantCommand(seed.companyName, seed.timezone));
   const ctx = { id: tenant.id, timezone: tenant.timezone };
@@ -133,15 +137,33 @@ async function seedTenant(bus: CommandBus, seed: TenantSeed, index: number) {
     }
   }
 
-  // Cancel a few so the demo shows both statuses.
+  // Cancel a few so the demo shows every status.
   const toCancel = booked.filter((_, i) => i % 7 === 3);
   for (const id of toCancel) await bus.execute(new CancelAppointmentCommand(ctx, id));
+
+  // Bookings start as PENDING_PAYMENT. Mark most as paid, written directly instead of through the
+  // payment worker and Kafka, so seeding needs neither. The rest stay pending for the payment demo.
+  const open = booked.filter((id) => !toCancel.includes(id));
+  const paid = open.filter((_, i) => i % 5 !== 1);
+  if (paid.length) {
+    await dataSource.manager.update(
+      Appointment,
+      { tenantId: tenant.id, id: In(paid) },
+      { status: AppointmentStatus.CONFIRMED },
+    );
+    await dataSource.manager.update(
+      Payment,
+      { tenantId: tenant.id, appointmentId: In(paid) },
+      { status: PaymentStatus.SUCCESS },
+    );
+  }
 
   logger.log(
     `${seed.companyName} (${seed.timezone}): ${seed.dealerships.length} dealerships, ` +
       `${bayCount} bays, ${techCount} technicians, ${seed.customers.length} customers, ` +
       `${owned.length} vehicles, ${booked.length} appointments ` +
-      `(${toCancel.length} cancelled, ${rejected} attempts rejected as unavailable) – tenant id ${tenant.id}`,
+      `(${paid.length} confirmed, ${open.length - paid.length} pending payment, ${toCancel.length} cancelled, ` +
+      `${rejected} attempts rejected as unavailable) – tenant id ${tenant.id}`,
   );
 }
 
@@ -166,7 +188,7 @@ async function main() {
         logger.log(`${seed.companyName} already exists, skipping (use --reset to reseed)`);
         continue;
       }
-      await seedTenant(bus, seed, index);
+      await seedTenant(bus, dataSource, seed, index);
     }
   } finally {
     await app.close();

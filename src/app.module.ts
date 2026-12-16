@@ -7,6 +7,7 @@ import { QueueModule } from './shared/queue/queue.module';
 import { AppointmentModule } from './shared/modules/appointment/appointment.module';
 import { CustomerModule } from './shared/modules/customer/customer.module';
 import { DealershipModule } from './shared/modules/dealership/dealership.module';
+import { PaymentModule } from './shared/modules/payment/payment.module';
 import { ServiceBayModule } from './shared/modules/service-bay/service-bay.module';
 import { ServiceTypeModule } from './shared/modules/service-type/service-type.module';
 import { TechnicianModule } from './shared/modules/technician/technician.module';
@@ -28,6 +29,7 @@ import { VehicleModule } from './shared/modules/vehicle/vehicle.module';
     CustomerModule,
     VehicleModule,
     AppointmentModule,
+    PaymentModule,
   ],
 })
 export class AppModule {}

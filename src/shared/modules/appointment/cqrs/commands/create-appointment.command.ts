@@ -5,6 +5,8 @@ import { UnitOfWork } from '../../../../database/unit-of-work';
 import { TenantContext } from '../../../../tenancy/tenant-context';
 import { addMinutes, parseInTimezone } from '../../../../time/time';
 import { Customer } from '../../../customer/customer.entity';
+import { PaymentStatus } from '../../../payment/payment-status.enum';
+import { Payment } from '../../../payment/payment.entity';
 import { Dealership } from '../../../dealership/dealership.entity';
 import { ServiceType } from '../../../service-type/service-type.entity';
 import { Vehicle } from '../../../vehicle/vehicle.entity';
@@ -34,7 +36,8 @@ export class CreateAppointmentCommand extends Command<AppointmentView> {
  *  1. validates that every referenced record exists in the tenant,
  *  2. finds a free service bay and a free, qualified technician for the whole
  *     service duration,
- *  3. persists the confirmed appointment holding both.
+ *  3. persists the appointment holding both, as PENDING_PAYMENT, with a `pending` payment.
+ *     A successful payment confirms it (see the payment routes).
  */
 @CommandHandler(CreateAppointmentCommand)
 export class CreateAppointmentHandler implements ICommandHandler<CreateAppointmentCommand> {
@@ -85,7 +88,7 @@ export class CreateAppointmentHandler implements ICommandHandler<CreateAppointme
         );
       }
 
-      return manager.save(
+      const appointment = await manager.save(
         manager.create(Appointment, {
           tenantId,
           dealershipId,
@@ -96,10 +99,19 @@ export class CreateAppointmentHandler implements ICommandHandler<CreateAppointme
           serviceBayId: bay.id,
           startTime: start,
           endTime: end,
-          status: AppointmentStatus.CONFIRMED,
+          status: AppointmentStatus.PENDING_PAYMENT,
           notes,
         }),
       );
+      await manager.save(
+        manager.create(Payment, {
+          tenantId,
+          appointmentId: appointment.id,
+          status: PaymentStatus.PENDING,
+          requestTime: 1,
+        }),
+      );
+      return appointment;
     });
 
     return toAppointmentView(appointment, tenant.timezone);

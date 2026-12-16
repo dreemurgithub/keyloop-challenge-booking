@@ -143,3 +143,10 @@ tr.cancelled td:nth-last-child(-n + 2) { text-decoration: none; }
 .booking { display: grid; grid-template-columns: minmax(300px, 360px) 1fr; gap: 16px; align-items: start; }
 .booking > .card { margin-bottom: 0; }
 @media (max-width: 900px) { .booking { grid-template-columns: 1fr; } }
+
+.badge-pending_payment, .badge-pending { background: #fffaeb; color: #b54708; }
+.badge-success { background: var(--ok-bg); color: var(--ok); }
+.badge-failed { background: var(--danger-bg); color: var(--danger); }
+.badge-reject { background: #f2f4f7; color: var(--muted); }
+.payment { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.payment .alert, .payment p { margin: 0; }

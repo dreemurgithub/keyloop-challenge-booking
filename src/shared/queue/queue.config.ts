@@ -7,6 +7,7 @@ export const REDIS_PORT = Number(process.env.REDIS_PORT ?? 6380);
 
 /**
  * Kafka broker. docker-compose.yml publishes it on localhost:9094 (not 9092).
- * Not used by the app yet.
+ * Used by the workers: see src/shared/kafka/.
  */
 export const KAFKA_BROKERS = (process.env.KAFKA_BROKERS ?? 'localhost:9094').split(',');
+export const KAFKA_CLIENT_ID = process.env.KAFKA_CLIENT_ID ?? 'keyloop-booking';

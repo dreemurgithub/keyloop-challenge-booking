@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { api, tenantHeader, unwrap } from '../api/client';
 import { Alert } from '../components/Alert';
 import { Pagination } from '../components/Pagination';
+import { PaymentPanel } from '../components/PaymentPanel';
 import { formatLocal } from '../format';
 import { useLoad } from '../hooks/useLoad';
 import { usePageParam, useSearchParam } from '../hooks/useSearchParam';
@@ -27,6 +29,9 @@ export function AppointmentsPage() {
     [tenant.id, dealershipId, page],
   );
 
+  // The appointment whose payment panel is open.
+  const [payingId, setPayingId] = useState<string>();
+
   const cancel = useSubmit(async (id: string) => {
     await unwrap(api.POST('/appointments/{id}/cancel', { params: { ...header, path: { id } } }));
     appointments.reload();
@@ -48,6 +53,21 @@ export function AppointmentsPage() {
         </select>
       </div>
       <Alert>{appointments.error ?? dealerships.error ?? cancel.error}</Alert>
+      {payingId && (
+        <div>
+          <div className="row space-between">
+            <span className="muted">Appointment {payingId.slice(0, 8)}</span>
+            <button className="link" onClick={() => setPayingId(undefined)}>Close</button>
+          </div>
+          <PaymentPanel
+            key={payingId}
+            appointmentId={payingId}
+            // The appointment worker updates the appointment from the Kafka Payment topic just after
+            // the payment changes, so give it a moment before reloading the list.
+            onClosed={() => setTimeout(appointments.reload, 1000)}
+          />
+        </div>
+      )}
       {result && (
         result.total === 0 ? (
           <p className="muted">No appointments yet.</p>
@@ -80,13 +100,22 @@ export function AppointmentsPage() {
                       <td>{a.dealership?.name}</td>
                       <td>{a.serviceBay?.name}</td>
                       <td>{a.technician?.name}</td>
-                      <td><span className={`badge badge-${a.status.toLowerCase()}`}>{a.status}</span></td>
                       <td>
-                        {a.status === 'CONFIRMED' && (
-                          <button className="link" disabled={cancel.pending} onClick={() => void cancel.run(a.id)}>
-                            Cancel
-                          </button>
-                        )}
+                        <span className={`badge badge-${a.status.toLowerCase()}`}>{a.status.replace('_', ' ')}</span>
+                      </td>
+                      <td>
+                        <div className="row">
+                          {a.status === 'PENDING_PAYMENT' && (
+                            <button className="secondary" onClick={() => setPayingId(a.id)}>
+                              Pay
+                            </button>
+                          )}
+                          {a.status !== 'CANCELLED' && (
+                            <button className="link" disabled={cancel.pending} onClick={() => void cancel.run(a.id)}>
+                              Cancel
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );

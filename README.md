@@ -8,6 +8,7 @@ npm run infra:up     # start Redis and Kafka in Docker (see "Infrastructure" bel
 npm run db:create    # create data/booking.sqlite (override with DB_PATH) and apply all migrations
 npm run start:dev    # applies pending migrations, then runs src/main.ts with ts-node in watch mode on :3000
 npm run start:worker:dev  # runs the appointment worker (src/worker/main/appointment.main.ts) in watch mode
+npm run start:worker:payment:dev  # runs the payment worker (src/worker/main/payment.main.ts) in watch mode
 npm run typecheck
 npm run seed         # applies pending migrations, then adds demo tenants that don't exist yet
 npm run seed -- --reset   # wipe the DB first, then seed
@@ -40,7 +41,7 @@ If you change a port, set the same variable for the app too, e.g. `REDIS_PORT=63
 
 The app reads `REDIS_HOST` (default `localhost`), `REDIS_PORT` (default `6380`) and `KAFKA_BROKERS`
 (default `localhost:9094`, comma-separated) from `src/shared/queue/queue.config.ts`.
-Kafka is only provisioned for now. No code produces or consumes Kafka topics yet.
+Kafka carries the `Payment` topic (see "Payments" below). Only the workers use Kafka, not the API.
 
 ## Background jobs (BullMQ)
 
@@ -64,21 +65,22 @@ src/worker/
 ### Processes and concurrency
 
 - **Which queues a group consumes:** its entry file in `src/worker/main/`. `appointment.main.ts` runs
-  `startWorker(WorkerGroup.Appointment, [AppointmentWorkerModule])`. `reserved.main.ts` has no queue yet and idles until one is added.
+  `startWorker(WorkerGroup.Appointment, [AppointmentWorkerModule])`, and `payment.main.ts` runs
+  `startWorker(WorkerGroup.Payment, [PaymentWorkerModule])`.
 - **Processes per group:** `instances` of that group's app in `ecosystem.config.js`, whose `script` is the
   group's compiled entry file (`dist/worker/main/<group>.main.js`).
 - **Jobs at once per process:** the queue's concurrency constant, e.g. `APPOINTMENT_CONCURRENCY` (5) in
   `appointment.queue.ts`.
 
 Right now: `worker-appointment` × 2 instances × 5 = at most 10 appointment jobs at the same time, and
-`worker-reserved` × 1.
+`worker-payment` × 1 instance × 5 (`PAYMENT_CONCURRENCY`).
 
 ### PM2
 
 `ecosystem.config.js` lists every process: `booking-api` (1 instance; keep it at 1 because of SQLite),
 `booking-fe` (`vite preview` of the built `fe/dist` on :3001, proxying `/api/*` to :3000),
-`worker-appointment` (2) and `worker-reserved` (1). They run in fork mode. PM2 runs on the host and
-reaches Redis through the port Docker publishes, `localhost:6380`. PM2 is a dev dependency, so it
+`worker-appointment` (2) and `worker-payment` (1). They run in fork mode. PM2 runs on the host and
+reaches Redis and Kafka through the ports Docker publishes, `localhost:6380` and `localhost:9094`. PM2 is a dev dependency, so it
 works on Windows too without a global install. PM2 runs the compiled `dist/` and `fe/dist/`. `pm2:start` and
 `pm2:restart` build both first: `npm run build:all` runs `build` (backend, `tsc` → `dist/`) then `build:fe`
 (`cd fe && npm run build` → `fe/dist/`). `dist/main.js` doesn't run migrations, so run `npm run db:migrate` after a schema change.
@@ -96,7 +98,7 @@ To add a group: add its name to `WorkerGroup` in `worker-group.ts`, create `src/
 calling `startWorker(WorkerGroup.<Name>, [...])`, then add an app with
 `script: 'dist/worker/main/<group>.main.js'` and its `instances` to `ecosystem.config.js`.
 
-`npm run start:worker:dev` runs the appointment worker from source in watch mode, for development.
+`npm run start:worker:dev` and `npm run start:worker:payment:dev` run the workers from source in watch mode, for development.
 
 The `appointment` queue is set up. Every job carries `{ tenantId, appointmentId }`. Jobs store ids only
 and reload state when they run, and every DB read goes through the job's `tenantId`.
@@ -189,8 +191,54 @@ that call it directly instead of going through the proxy.
    - checks that every reference exists in the tenant and that the vehicle belongs to the customer
    - finds a service bay **and** a qualified technician with no confirmed appointment overlapping
      `[start, start + duration)`. Back-to-back appointments are allowed.
-   - saves a `CONFIRMED` appointment that holds both. It returns `409` if no bay or no qualified technician is free.
-4. `GET /appointments?page=&limit=` (paginated, with relations), `GET /appointments/:id` (with relations), `POST /appointments/:id/cancel` (frees the slot).
+   - saves a `PENDING_PAYMENT` appointment that holds both, and its payment as `pending`. It returns `409` if no
+     bay or no qualified technician is free. `PENDING_PAYMENT` and `CONFIRMED` appointments both hold their slot.
+4. Pay it (see "Payments"). A successful payment makes it `CONFIRMED`, a rejected one `CANCELLED`.
+5. `GET /appointments?page=&limit=` (paginated, with relations), `GET /appointments/:id` (with relations),
+   `POST /appointments/:id/cancel` (frees the slot and rejects a payment that is still open).
+
+## Payments
+
+Each appointment has one `Payment` row (`payments` table): `tenantId`, `appointmentId`, `status` and `requestTime`.
+
+| Status    | Meaning                                                                          |
+|-----------|----------------------------------------------------------------------------------|
+| `pending` | waiting for the customer to pay, or a pay request is being processed             |
+| `failed`  | the last pay request failed; the customer can pay again                          |
+| `success` | paid: the appointment becomes `CONFIRMED`. Final.                                |
+| `reject`  | rejected, or the wait limit was reached: the appointment becomes `CANCELLED`. Final. |
+
+Routes, all under `x-tenant-id`. pay, wait and reject only queue a job on the `payment` BullMQ queue and answer
+`202`. They return `409` once the payment is `success` or `reject`.
+
+- `GET /appointments/:id/payment`: the payment. The frontend polls it every 5 s (react-query `refetchInterval`) while it is open.
+- `POST /appointments/:id/payment/pay`: sets the payment back to `pending` and queues `pay`. The worker waits
+  3 seconds, then sets `success` or `failed` at random (50%). After `failed`, pay again.
+- `POST /appointments/:id/payment/wait`: queues `wait`: `requestTime` + 1 (it starts at 1). Reaching 3 sets `reject`.
+- `POST /appointments/:id/payment/reject`: queues `reject`: sets `reject`.
+
+```
+API ──BullMQ "payment"──▶ worker-payment ──writes──▶ payments
+                               │
+                               └──Kafka "Payment"──▶ worker-appointment (consumer group "worker-appointment")
+                                                         └──writes──▶ appointments: success → CONFIRMED, reject → CANCELLED
+```
+
+After each job, `worker-payment` publishes the payment's current state on the Kafka topic `Payment`, keyed by
+`appointmentId`, so messages for one appointment stay in order:
+
+```json
+{ "tenantId": "…", "appointmentId": "…", "status": "pending | failed | reject | success", "requestTime": 1 }
+```
+
+`worker-appointment` consumes it in the consumer group `worker-appointment`, so each message is handled once
+across its processes. It changes only appointments still in `PENDING_PAYMENT`, so a repeated or late message
+does nothing. Every payment write is one guarded `UPDATE`, so a payment that is `success` or `reject` never
+changes again. A pay job that is still waiting or running for an appointment isn't queued twice (BullMQ
+deduplication), so a double click charges once. Settings are in `src/worker/payment/payment.queue.ts`
+(`PAY_DELAY_MS`, `PAY_FAILURE_RATE`) and `MAX_PAYMENT_REQUEST_TIME` in `payment-status.enum.ts`.
+
+The seed marks most seeded appointments as paid directly in the database and leaves some pending for the demo.
 
 **Concurrency:** `UnitOfWork` runs write transactions one at a time. SQLite has a single writer, and
 TypeORM's SQLite driver shares one connection. So no booking can commit between another booking's
@@ -206,7 +254,8 @@ src/shared/
   time/           timezone helpers (luxon)
   modules/<name>/ entity, controller, dto/, cqrs/commands/*.command.ts, cqrs/queries/*.query.ts
   queue/          shared BullMQ (Redis) connection and Redis/Kafka settings
-src/worker/       worker processes: groups config, queue producers, processors and their DB services
+  kafka/          KafkaService (kafkajs: producer, consumers, topic setup) and the Payment topic's message type
+src/worker/       worker processes: groups config, queue producers, processors, Kafka consumers and their DB services
 ```
 
 Each command or query has its own file, together with its handler.

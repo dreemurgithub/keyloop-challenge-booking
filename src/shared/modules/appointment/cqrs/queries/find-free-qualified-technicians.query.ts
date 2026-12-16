@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
 import { TechnicianQualification } from '../../../technician/technician-qualification.entity';
 import { Technician } from '../../../technician/technician.entity';
-import { AppointmentStatus } from '../../appointment-status.enum';
+import { ACTIVE_APPOINTMENT_STATUSES } from '../../appointment-status.enum';
 import { Appointment } from '../../appointment.entity';
 import { TimeWindow } from '../../availability-window';
 
@@ -34,7 +34,7 @@ function techIsQualified(qb: SelectQueryBuilder<Technician>): string {
     .getQuery();
 }
 
-/** Confirmed appointments holding `tech` during [:start, :end). */
+/** Active (confirmed or pending payment) appointments holding `tech` during [:start, :end). */
 function techIsBooked(qb: SelectQueryBuilder<Technician>): string {
   return qb
     .subQuery()
@@ -42,7 +42,7 @@ function techIsBooked(qb: SelectQueryBuilder<Technician>): string {
     .from(Appointment, 'a')
     .where('a.tenantId = tech.tenantId')
     .andWhere('a.technicianId = tech.id')
-    .andWhere('a.status = :confirmed')
+    .andWhere('a.status IN (:...activeStatuses)')
     .andWhere('a.startTime < :end')
     .andWhere('a.endTime > :start')
     .getQuery();
@@ -65,7 +65,7 @@ export class FindFreeQualifiedTechniciansHandler
       .andWhere('tech.dealershipId = :dealershipId')
       .andWhere((qb) => `EXISTS ${techIsQualified(qb)}`)
       .andWhere((qb) => `NOT EXISTS ${techIsBooked(qb)}`)
-      .setParameters({ ...window, serviceTypeId, confirmed: AppointmentStatus.CONFIRMED })
+      .setParameters({ ...window, serviceTypeId, activeStatuses: ACTIVE_APPOINTMENT_STATUSES })
       .orderBy('tech.name', 'ASC')
       .getMany();
   }
