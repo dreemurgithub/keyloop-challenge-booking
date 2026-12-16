@@ -80,7 +80,7 @@ that call it directly instead of going through the proxy.
    - finds a service bay **and** a qualified technician with no confirmed appointment overlapping
      `[start, start + duration)`. Back-to-back appointments are allowed.
    - saves a `CONFIRMED` appointment that holds both. It returns `409` if no bay or no qualified technician is free.
-4. `GET /appointments`, `GET /appointments/:id` (with relations), `POST /appointments/:id/cancel` (frees the slot).
+4. `GET /appointments?page=&limit=` (paginated, with relations), `GET /appointments/:id` (with relations), `POST /appointments/:id/cancel` (frees the slot).
 
 **Concurrency:** `UnitOfWork` runs write transactions one at a time. SQLite has a single writer, and
 TypeORM's SQLite driver shares one connection. So no booking can commit between another booking's

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, tenantHeader, unwrap } from '../api/client';
 import { Alert } from '../components/Alert';
+import { Pagination } from '../components/Pagination';
 import { Rows, Section } from '../components/Section';
 import { useLoad } from '../hooks/useLoad';
 import { useSubmit } from '../hooks/useSubmit';
@@ -12,16 +13,26 @@ export function SetupPage() {
   const header = tenantHeader(tenant.id);
 
   const data = useLoad(async () => {
-    const [dealerships, serviceTypes, bays, technicians, customers, vehicles] = await Promise.all([
+    const [dealerships, serviceTypes, customers, vehicles] = await Promise.all([
       unwrap(api.GET('/dealerships', { params: header })),
       unwrap(api.GET('/service-types', { params: header })),
-      unwrap(api.GET('/service-bays', { params: { ...header, query: {} } })),
-      unwrap(api.GET('/technicians', { params: { ...header, query: {} } })),
       unwrap(api.GET('/customers', { params: header })),
       unwrap(api.GET('/vehicles', { params: { ...header, query: {} } })),
     ]);
-    return { dealerships, serviceTypes, bays, technicians, customers, vehicles };
+    return { dealerships, serviceTypes, customers, vehicles };
   }, [tenant.id]);
+
+  // Service bays and technicians are paginated server-side.
+  const [bayPage, setBayPage] = useState(1);
+  const bays = useLoad(
+    () => unwrap(api.GET('/service-bays', { params: { ...header, query: { page: bayPage } } })),
+    [tenant.id, bayPage],
+  );
+  const [techPage, setTechPage] = useState(1);
+  const technicians = useLoad(
+    () => unwrap(api.GET('/technicians', { params: { ...header, query: { page: techPage } } })),
+    [tenant.id, techPage],
+  );
 
   // ---- form state ----
   const [dealershipName, setDealershipName] = useState('');
@@ -57,13 +68,13 @@ export function SetupPage() {
   const createBay = useSubmit(async () => {
     await unwrap(api.POST('/service-bays', { params: header, body: { name: bayName, dealershipId: bayDealership } }));
     setBayName('');
-    data.reload();
+    bays.reload();
   });
   const createTech = useSubmit(async () => {
     await unwrap(api.POST('/technicians', { params: header, body: { name: techName, dealershipId: techDealership, serviceTypeIds: techTypes } }));
     setTechName('');
     setTechTypes([]);
-    data.reload();
+    technicians.reload();
   });
   const createCustomer = useSubmit(async () => {
     await unwrap(api.POST('/customers', { params: header, body: { fullName: customerName, email: customerEmail, phone: customerPhone || undefined } }));
@@ -82,7 +93,7 @@ export function SetupPage() {
 
   if (data.loading && !data.data) return <p className="muted">Loading…</p>;
   if (!data.data) return <Alert>{data.error}</Alert>;
-  const { dealerships, serviceTypes, bays, technicians, customers, vehicles } = data.data;
+  const { dealerships, serviceTypes, customers, vehicles } = data.data;
   const dealershipName_ = (id: string) => dealerships.find((d) => d.id === id)?.name ?? '?';
   const typeName_ = (id: string) => serviceTypes.find((s) => s.id === id)?.name ?? '?';
   const customerName_ = (id: string) => customers.find((c) => c.id === id)?.fullName ?? '?';
@@ -128,7 +139,13 @@ export function SetupPage() {
 
       <Section
         title="Service bays"
-        list={<Rows items={bays.map((b) => <li key={b.id}>{b.name} <span className="muted">· {dealershipName_(b.dealershipId)}</span></li>)} />}
+        list={
+          <>
+            <Alert>{bays.error}</Alert>
+            <Rows items={(bays.data?.items ?? []).map((b) => <li key={b.id}>{b.name} <span className="muted">· {dealershipName_(b.dealershipId)}</span></li>)} />
+            {bays.data && <Pagination page={bays.data.page} limit={bays.data.limit} total={bays.data.total} onChange={setBayPage} />}
+          </>
+        }
         form={
           <>
             {dealershipSelect(bayDealership, setBayDealership)}
@@ -143,13 +160,19 @@ export function SetupPage() {
       <Section
         title="Technicians"
         list={
-          <Rows
-            items={technicians.map((t) => (
-              <li key={t.id}>
-                {t.name} <span className="muted">· {dealershipName_(t.dealershipId)} · {(t.qualifications ?? []).map((q) => typeName_(q.serviceTypeId)).join(', ')}</span>
-              </li>
-            ))}
-          />
+          <>
+            <Alert>{technicians.error}</Alert>
+            <Rows
+              items={(technicians.data?.items ?? []).map((t) => (
+                <li key={t.id}>
+                  {t.name} <span className="muted">· {dealershipName_(t.dealershipId)} · {(t.qualifications ?? []).map((q) => typeName_(q.serviceTypeId)).join(', ')}</span>
+                </li>
+              ))}
+            />
+            {technicians.data && (
+              <Pagination page={technicians.data.page} limit={technicians.data.limit} total={technicians.data.total} onChange={setTechPage} />
+            )}
+          </>
         }
         form={
           <>

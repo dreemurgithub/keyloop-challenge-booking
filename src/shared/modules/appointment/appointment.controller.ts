@@ -26,6 +26,7 @@ import { CreateAppointmentCommand } from './cqrs/commands/create-appointment.com
 import { CheckAvailabilityQuery } from './cqrs/queries/check-availability.query';
 import { GetAppointmentQuery } from './cqrs/queries/get-appointment.query';
 import { ListAppointmentsQuery } from './cqrs/queries/list-appointments.query';
+import { AppointmentPage } from './dto/appointment-page.dto';
 import { AvailabilityResult } from './dto/availability-result.dto';
 import { CheckAvailabilityDto } from './dto/check-availability.dto';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
@@ -73,10 +74,10 @@ export class AppointmentController {
   }
 
   @Get()
-  @ApiOkResponse({ type: [AppointmentView] })
+  @ApiOkResponse({ type: AppointmentPage, description: 'Includes related records' })
   list(@CurrentTenant() tenant: TenantContext, @Query() filter: ListAppointmentsDto) {
     return this.queryBus.execute(
-      new ListAppointmentsQuery(tenant, filter.dealershipId, filter.from, filter.to),
+      new ListAppointmentsQuery(tenant, filter, filter.dealershipId, filter.from, filter.to),
     );
   }
 

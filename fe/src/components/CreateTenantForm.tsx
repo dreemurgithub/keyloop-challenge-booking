@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { api, unwrap } from '../api/client';
+import { CREATE_DISABLED, CREATE_DISABLED_TITLE } from '../demo';
 import { useSubmit } from '../hooks/useSubmit';
 import { useTenants } from '../tenant-context';
 import { Alert } from './Alert';
@@ -40,7 +41,9 @@ export function CreateTenantForm({ onDone }: { onDone?: () => void }) {
           ))}
         </select>
       </label>
-      <button disabled={submit.pending}>Create tenant</button>
+      <button disabled={submit.pending || CREATE_DISABLED} title={CREATE_DISABLED ? CREATE_DISABLED_TITLE : undefined}>
+        Create tenant
+      </button>
       <Alert>{submit.error}</Alert>
     </form>
   );

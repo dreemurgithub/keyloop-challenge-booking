@@ -93,3 +93,6 @@ tr.cancelled td:nth-last-child(-n + 2) { text-decoration: none; }
 .summary { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 .summary dt { color: var(--muted); }
 .summary dd { margin: 0; }
+
+.pagination { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.pagination button { padding: 4px 10px; }

@@ -8,6 +8,7 @@ import { CreateServiceBayCommand } from './cqrs/commands/create-service-bay.comm
 import { ListServiceBaysQuery } from './cqrs/queries/list-service-bays.query';
 import { CreateServiceBayDto } from './dto/create-service-bay.dto';
 import { ListServiceBaysDto } from './dto/list-service-bays.dto';
+import { ServiceBayPage } from './dto/service-bay-page.dto';
 import { ServiceBay } from './service-bay.entity';
 
 @ApiTags('Service bays')
@@ -26,8 +27,8 @@ export class ServiceBayController {
   }
 
   @Get()
-  @ApiOkResponse({ type: [ServiceBay] })
+  @ApiOkResponse({ type: ServiceBayPage })
   list(@CurrentTenant() tenant: TenantContext, @Query() filter: ListServiceBaysDto) {
-    return this.queryBus.execute(new ListServiceBaysQuery(tenant.id, filter.dealershipId));
+    return this.queryBus.execute(new ListServiceBaysQuery(tenant.id, filter, filter.dealershipId));
   }
 }

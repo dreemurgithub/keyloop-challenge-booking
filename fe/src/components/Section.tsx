@@ -1,4 +1,5 @@
 import { FormEvent, ReactNode } from 'react';
+import { CREATE_DISABLED, CREATE_DISABLED_TITLE } from '../demo';
 import { Alert } from './Alert';
 
 interface Props {
@@ -23,7 +24,9 @@ export function Section({ title, list, form, onSubmit, pending, error, submitLab
       {list}
       <form className="form inline-form" onSubmit={handle}>
         {form}
-        <button disabled={pending}>{submitLabel}</button>
+        <button disabled={pending || CREATE_DISABLED} title={CREATE_DISABLED ? CREATE_DISABLED_TITLE : undefined}>
+          {submitLabel}
+        </button>
       </form>
       <Alert>{error}</Alert>
     </section>

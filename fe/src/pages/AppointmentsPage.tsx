@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, tenantHeader, unwrap } from '../api/client';
 import { Alert } from '../components/Alert';
+import { Pagination } from '../components/Pagination';
 import { formatLocal } from '../format';
 import { useLoad } from '../hooks/useLoad';
 import { useSubmit } from '../hooks/useSubmit';
@@ -11,35 +12,19 @@ export function AppointmentsPage() {
   const header = tenantHeader(tenant.id);
   const [dealershipId, setDealershipId] = useState('');
 
-  const lookups = useLoad(async () => {
-    const [dealerships, serviceTypes, technicians, bays, customers, vehicles] = await Promise.all([
-      unwrap(api.GET('/dealerships', { params: header })),
-      unwrap(api.GET('/service-types', { params: header })),
-      unwrap(api.GET('/technicians', { params: { ...header, query: {} } })),
-      unwrap(api.GET('/service-bays', { params: { ...header, query: {} } })),
-      unwrap(api.GET('/customers', { params: header })),
-      unwrap(api.GET('/vehicles', { params: { ...header, query: {} } })),
-    ]);
-    const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((r) => [r.id, r]));
-    return {
-      dealerships,
-      dealership: byId(dealerships),
-      serviceType: byId(serviceTypes),
-      technician: byId(technicians),
-      bay: byId(bays),
-      customer: byId(customers),
-      vehicle: byId(vehicles),
-    };
-  }, [tenant.id]);
+  const [page, setPage] = useState(1);
 
+  const dealerships = useLoad(() => unwrap(api.GET('/dealerships', { params: header })), [tenant.id]);
+
+  // Each appointment comes with its related records, so no lookup lists are needed.
   const appointments = useLoad(
     () =>
       unwrap(
         api.GET('/appointments', {
-          params: { ...header, query: dealershipId ? { dealershipId } : {} },
+          params: { ...header, query: { page, ...(dealershipId && { dealershipId }) } },
         }),
       ),
-    [tenant.id, dealershipId],
+    [tenant.id, dealershipId, page],
   );
 
   const cancel = useSubmit(async (id: string) => {
@@ -47,63 +32,72 @@ export function AppointmentsPage() {
     appointments.reload();
   });
 
-  const l = lookups.data;
+  const result = appointments.data;
   return (
     <div className="card">
       <div className="row space-between">
         <h2>Appointments</h2>
-        <select value={dealershipId} onChange={(e) => setDealershipId(e.target.value)}>
+        <select
+          value={dealershipId}
+          onChange={(e) => {
+            setDealershipId(e.target.value);
+            setPage(1);
+          }}
+        >
           <option value="">All dealerships</option>
-          {l?.dealerships.map((d) => (
+          {dealerships.data?.map((d) => (
             <option key={d.id} value={d.id}>{d.name}</option>
           ))}
         </select>
       </div>
-      <Alert>{appointments.error ?? lookups.error ?? cancel.error}</Alert>
-      {appointments.data && l && (
-        appointments.data.length === 0 ? (
+      <Alert>{appointments.error ?? dealerships.error ?? cancel.error}</Alert>
+      {result && (
+        result.total === 0 ? (
           <p className="muted">No appointments yet.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>When ({tenant.timezone})</th>
-                <th>Service</th>
-                <th>Customer / vehicle</th>
-                <th>Dealership</th>
-                <th>Bay</th>
-                <th>Technician</th>
-                <th>Status</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {appointments.data.map((a) => {
-                const vehicle = l.vehicle.get(a.vehicleId);
-                return (
-                  <tr key={a.id} className={a.status === 'CANCELLED' ? 'cancelled' : ''}>
-                    <td>{formatLocal(a.startTimeLocal)} → {a.endTimeLocal.slice(11, 16)}</td>
-                    <td>{l.serviceType.get(a.serviceTypeId)?.name}</td>
-                    <td>
-                      {l.customer.get(a.customerId)?.fullName}
-                      <div className="muted">{vehicle && `${vehicle.make} ${vehicle.model}`}</div>
-                    </td>
-                    <td>{l.dealership.get(a.dealershipId)?.name}</td>
-                    <td>{l.bay.get(a.serviceBayId)?.name}</td>
-                    <td>{l.technician.get(a.technicianId)?.name}</td>
-                    <td><span className={`badge badge-${a.status.toLowerCase()}`}>{a.status}</span></td>
-                    <td>
-                      {a.status === 'CONFIRMED' && (
-                        <button className="link" disabled={cancel.pending} onClick={() => void cancel.run(a.id)}>
-                          Cancel
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <>
+            <table>
+              <thead>
+                <tr>
+                  <th>When ({tenant.timezone})</th>
+                  <th>Service</th>
+                  <th>Customer / vehicle</th>
+                  <th>Dealership</th>
+                  <th>Bay</th>
+                  <th>Technician</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {result.items.map((a) => {
+                  const vehicle = a.vehicle;
+                  return (
+                    <tr key={a.id} className={a.status === 'CANCELLED' ? 'cancelled' : ''}>
+                      <td>{formatLocal(a.startTimeLocal)} → {a.endTimeLocal.slice(11, 16)}</td>
+                      <td>{a.serviceType?.name}</td>
+                      <td>
+                        {a.customer?.fullName}
+                        <div className="muted">{vehicle && `${vehicle.make} ${vehicle.model}`}</div>
+                      </td>
+                      <td>{a.dealership?.name}</td>
+                      <td>{a.serviceBay?.name}</td>
+                      <td>{a.technician?.name}</td>
+                      <td><span className={`badge badge-${a.status.toLowerCase()}`}>{a.status}</span></td>
+                      <td>
+                        {a.status === 'CONFIRMED' && (
+                          <button className="link" disabled={cancel.pending} onClick={() => void cancel.run(a.id)}>
+                            Cancel
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <Pagination page={result.page} limit={result.limit} total={result.total} onChange={setPage} />
+          </>
         )
       )}
     </div>

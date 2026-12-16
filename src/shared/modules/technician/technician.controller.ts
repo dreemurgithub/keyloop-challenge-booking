@@ -8,6 +8,7 @@ import { CreateTechnicianCommand } from './cqrs/commands/create-technician.comma
 import { ListTechniciansQuery } from './cqrs/queries/list-technicians.query';
 import { CreateTechnicianDto } from './dto/create-technician.dto';
 import { ListTechniciansDto } from './dto/list-technicians.dto';
+import { TechnicianPage } from './dto/technician-page.dto';
 import { Technician } from './technician.entity';
 
 @ApiTags('Technicians')
@@ -26,8 +27,8 @@ export class TechnicianController {
   }
 
   @Get()
-  @ApiOkResponse({ type: [Technician] })
+  @ApiOkResponse({ type: TechnicianPage })
   list(@CurrentTenant() tenant: TenantContext, @Query() filter: ListTechniciansDto) {
-    return this.queryBus.execute(new ListTechniciansQuery(tenant.id, filter.dealershipId));
+    return this.queryBus.execute(new ListTechniciansQuery(tenant.id, filter, filter.dealershipId));
   }
 }

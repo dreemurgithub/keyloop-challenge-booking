@@ -273,6 +273,15 @@ export interface components {
             dealership?: components["schemas"]["Dealership"];
             name: string;
         };
+        ServiceBayPage: {
+            items: components["schemas"]["ServiceBay"][];
+            /** @example 42 */
+            total: number;
+            /** @example 1 */
+            page: number;
+            /** @example 10 */
+            limit: number;
+        };
         CreateServiceTypeDto: {
             name: string;
             /**
@@ -340,6 +349,15 @@ export interface components {
             /** Format: uuid */
             serviceTypeId: string;
             serviceType?: components["schemas"]["ServiceType"];
+        };
+        TechnicianPage: {
+            items: components["schemas"]["Technician"][];
+            /** @example 42 */
+            total: number;
+            /** @example 1 */
+            page: number;
+            /** @example 10 */
+            limit: number;
         };
         CreateCustomerDto: {
             /** @example Jane Doe */
@@ -507,6 +525,15 @@ export interface components {
             /** @description Free technicians qualified for the service type */
             technicians: components["schemas"]["ResourceRef"][];
         };
+        AppointmentPage: {
+            items: components["schemas"]["AppointmentView"][];
+            /** @example 42 */
+            total: number;
+            /** @example 1 */
+            page: number;
+            /** @example 10 */
+            limit: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -664,6 +691,8 @@ export interface operations {
     ServiceBayController_list: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
                 dealershipId?: string;
             };
             header: {
@@ -680,7 +709,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceBay"][];
+                    "application/json": components["schemas"]["ServiceBayPage"];
                 };
             };
             /** @description Validation failed or tenant header missing/invalid */
@@ -818,6 +847,8 @@ export interface operations {
     TechnicianController_list: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
                 dealershipId?: string;
             };
             header: {
@@ -834,7 +865,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Technician"][];
+                    "application/json": components["schemas"]["TechnicianPage"];
                 };
             };
             /** @description Validation failed or tenant header missing/invalid */
@@ -1050,6 +1081,8 @@ export interface operations {
     AppointmentController_list: {
         parameters: {
             query?: {
+                page?: number;
+                limit?: number;
                 dealershipId?: string;
                 /** @description Only appointments ending after this time */
                 from?: string;
@@ -1065,12 +1098,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Includes related records */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AppointmentView"][];
+                    "application/json": components["schemas"]["AppointmentPage"];
                 };
             };
             /** @description Validation failed or tenant header missing/invalid */
