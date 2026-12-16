@@ -6,7 +6,15 @@ A multi-tenant service-appointment booking API built with NestJS, CQRS, TypeORM 
 npm install
 npm run start:dev    # http://localhost:3000, DB at data/booking.sqlite (override with DB_PATH)
 npm run typecheck
+npm run seed         # demo tenants; skips ones that already exist
+npm run seed -- --reset   # wipe the DB first, then seed
 ```
+
+The seed (`src/seed/`) creates three tenants in different timezones: Saigon Motors (Asia/Ho_Chi_Minh),
+London Auto Group (Europe/London) and Pacific Car Care (America/Los_Angeles). Each has dealerships,
+bays, technicians with mixed qualifications, customers, vehicles, and appointments over the next 10
+working days. Appointments go through the normal `CreateAppointmentCommand`, so they follow the same
+availability rules. A few are cancelled so both statuses show up.
 
 API docs (Swagger UI): http://localhost:3000/docs. The OpenAPI JSON is at `/docs/json`.
 
