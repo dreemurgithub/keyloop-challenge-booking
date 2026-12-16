@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "seed": "ts-node --transpile-only src/seed/seed.ts",
     "db:create": "ts-node --transpile-only src/scripts/db-create.ts",
+    "db:reset": "ts-node --transpile-only src/scripts/db-create.ts --reset",
     "db:migrate": "typeorm-ts-node-commonjs migration:run -d src/shared/database/data-source.ts",
     "db:revert": "typeorm-ts-node-commonjs migration:revert -d src/shared/database/data-source.ts",
     "migration:generate": "ts-node --transpile-only src/scripts/migration-generate.ts"

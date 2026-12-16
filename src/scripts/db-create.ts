@@ -7,7 +7,7 @@ import dataSource, { DB_PATH } from '../shared/database/data-source';
  * Creates the SQLite database file (if missing) and applies every migration.
  *
  *   npm run db:create            # create / bring up to date
- *   npm run db:create -- --reset # drop every table first, then rebuild from migrations
+ *   npm run db:reset             # drop every table first, then rebuild from migrations
  */
 async function main() {
   const reset = process.argv.includes('--reset');

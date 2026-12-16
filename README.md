@@ -21,7 +21,7 @@ The schema is managed by TypeORM migrations in `src/shared/database/migrations/`
 
 ```bash
 npm run db:create                    # create the DB file if missing and apply every migration
-npm run db:create -- --reset         # drop every table, then rebuild from migrations
+npm run db:reset                     # drop every table, then rebuild from migrations (deletes all data)
 npm run db:migrate                   # apply pending migrations
 npm run db:revert                    # undo the last applied migration
 npm run migration:generate           # prompts for a name, diffs entities vs. DB, writes <timestamp>-<Name>.ts
