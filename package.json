@@ -6,9 +6,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "start:worker": "node dist/worker/main.js",
     "start:dev": "npm run db:migrate && node --watch -r ts-node/register/transpile-only src/main.ts",
-    "start:worker:dev": "node --watch -r ts-node/register/transpile-only src/worker/main.ts",
+    "start:worker:dev": "node --watch -r ts-node/register/transpile-only src/worker/main/appointment.main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "seed": "ts-node --transpile-only src/seed/seed.ts",
     "db:create": "ts-node --transpile-only src/scripts/db-create.ts",

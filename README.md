@@ -7,7 +7,7 @@ npm install
 npm run infra:up     # start Redis and Kafka in Docker (see "Infrastructure" below)
 npm run db:create    # create data/booking.sqlite (override with DB_PATH) and apply all migrations
 npm run start:dev    # applies pending migrations, then runs src/main.ts with ts-node in watch mode on :3000
-npm run start:worker:dev  # runs the queue worker process (src/worker/main.ts) in watch mode
+npm run start:worker:dev  # runs the appointment worker (src/worker/main/appointment.main.ts) in watch mode
 npm run typecheck
 npm run seed         # applies pending migrations, then adds demo tenants that don't exist yet
 npm run seed -- --reset   # wipe the DB first, then seed
@@ -48,9 +48,10 @@ Jobs run in a **separate worker process**, not in the API. The API only adds job
 
 ```
 src/worker/
-  main.ts                 worker entry point (Nest application context, no HTTP)
-  worker.config.ts        WORKER_GROUPS: which queues each worker group consumes
-  worker.module.ts        TypeORM + Redis connection + the queue modules of one group
+  main/<group>.main.ts    one entry point per worker group, listing the queue modules it consumes
+  worker-group.ts         WorkerGroup constants: the group names
+  start-worker.ts         startWorker(group, queues): boots a Nest application context, no HTTP
+  worker.module.ts        TypeORM + Redis connection + the given queue modules
   <name>/
     <name>.queue.ts           queue name, concurrency, job names, job payload type
     <name>.producer.ts        adds jobs to the queue (used by the API)
@@ -62,10 +63,10 @@ src/worker/
 
 ### Processes and concurrency
 
-- **Which queues a group consumes:** `WORKER_GROUPS` in `src/worker/worker.config.ts`, e.g.
-  `appointment: [AppointmentWorkerModule]`. The `reserved` group has no queue yet and idles until one is added.
-- **Processes per group:** `instances` of that group's app in `ecosystem.config.js`. The app sets
-  `WORKER_GROUP=<group>` so each process knows which queues to load.
+- **Which queues a group consumes:** its entry file in `src/worker/main/`. `appointment.main.ts` runs
+  `startWorker(WorkerGroup.Appointment, [AppointmentWorkerModule])`. `reserved.main.ts` has no queue yet and idles until one is added.
+- **Processes per group:** `instances` of that group's app in `ecosystem.config.js`, whose `script` is the
+  group's compiled entry file (`dist/worker/main/<group>.main.js`).
 - **Jobs at once per process:** the queue's concurrency constant, e.g. `APPOINTMENT_CONCURRENCY` (5) in
   `appointment.queue.ts`.
 
@@ -89,10 +90,11 @@ npm run pm2:restart   # build, then restart them
 npm run pm2:stop      # stop them; pm2:delete removes them from PM2
 ```
 
-To add a group: add it to `WORKER_GROUPS`, then add an app with `WORKER_GROUP: '<group>'` and its
-`instances` to `ecosystem.config.js`.
+To add a group: add its name to `WorkerGroup` in `worker-group.ts`, create `src/worker/main/<group>.main.ts`
+calling `startWorker(WorkerGroup.<Name>, [...])`, then add an app with
+`script: 'dist/worker/main/<group>.main.js'` and its `instances` to `ecosystem.config.js`.
 
-`npm run start:worker:dev` runs a single process without `WORKER_GROUP`. It consumes every queue, for development.
+`npm run start:worker:dev` runs the appointment worker from source in watch mode, for development.
 
 The `appointment` queue is set up. Every job carries `{ tenantId, appointmentId }`. Jobs store ids only
 and reload state when they run, and every DB read goes through the job's `tenantId`.
