@@ -11,6 +11,7 @@ export type Customer = Schemas['Customer'];
 export type Vehicle = Schemas['Vehicle'];
 export type Appointment = Schemas['AppointmentView'];
 export type Availability = Schemas['AvailabilityResult'];
+export type DaySchedule = Schemas['DayScheduleResult'];
 
 export const api = createClient<paths>({ baseUrl: import.meta.env.VITE_API_URL ?? '/api' });
 

@@ -169,6 +169,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bays and technicians of a dealership with their booked times on one day */
+        get: operations["AppointmentController_daySchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/{id}": {
         parameters: {
             query?: never;
@@ -524,6 +541,62 @@ export interface components {
             serviceBays: components["schemas"]["ResourceRef"][];
             /** @description Free technicians qualified for the service type */
             technicians: components["schemas"]["ResourceRef"][];
+        };
+        BusySlot: {
+            /** Format: uuid */
+            appointmentId: string;
+            /**
+             * @description Tenant local time
+             * @example 2030-01-07T09:00:00+00:00
+             */
+            startTimeLocal: string;
+            /**
+             * @description Tenant local time
+             * @example 2030-01-07T10:00:00+00:00
+             */
+            endTimeLocal: string;
+        };
+        ScheduledResource: {
+            /** Format: uuid */
+            id: string;
+            /** @example Bay 1 */
+            name: string;
+            /**
+             * @description Initials of the name, numbers kept whole
+             * @example B1
+             */
+            shortName: string;
+            /** @description Confirmed appointments overlapping the day */
+            busy: components["schemas"]["BusySlot"][];
+        };
+        ScheduledTechnician: {
+            /** Format: uuid */
+            id: string;
+            /** @example Bay 1 */
+            name: string;
+            /**
+             * @description Initials of the name, numbers kept whole
+             * @example B1
+             */
+            shortName: string;
+            /** @description Confirmed appointments overlapping the day */
+            busy: components["schemas"]["BusySlot"][];
+            /** @description Qualified for the requested service type (true when none was given) */
+            qualified: boolean;
+        };
+        DayScheduleResult: {
+            /** Format: uuid */
+            dealershipId: string;
+            /** @example 2030-01-07 */
+            date: string;
+            /** @example Europe/London */
+            timezone: string;
+            /** @example 2030-01-07T00:00:00+00:00 */
+            dayStartLocal: string;
+            /** @example 2030-01-08T00:00:00+00:00 */
+            dayEndLocal: string;
+            serviceBays: components["schemas"]["ScheduledResource"][];
+            technicians: components["schemas"]["ScheduledTechnician"][];
         };
         AppointmentPage: {
             items: components["schemas"]["AppointmentView"][];
@@ -1193,6 +1266,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailabilityResult"];
+                };
+            };
+            /** @description Validation failed or tenant header missing/invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tenant or referenced record not found in this tenant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AppointmentController_daySchedule: {
+        parameters: {
+            query: {
+                dealershipId: string;
+                /** @description Calendar day in the tenant timezone */
+                date: string;
+                /** @description When given, each technician is flagged as qualified for it or not */
+                serviceTypeId?: string;
+            };
+            header: {
+                /** @description Tenant UUID */
+                "x-tenant-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayScheduleResult"];
                 };
             };
             /** @description Validation failed or tenant header missing/invalid */

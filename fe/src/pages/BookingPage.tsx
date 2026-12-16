@@ -1,7 +1,8 @@
 import { FormEvent, useState } from 'react';
-import { api, Appointment, Availability, tenantHeader, unwrap } from '../api/client';
+import { api, Appointment, tenantHeader, unwrap } from '../api/client';
 import { Alert } from '../components/Alert';
-import { defaultStartInput, formatLocal } from '../format';
+import { DayCalendar } from '../components/DayCalendar';
+import { defaultDateInput, formatLocal } from '../format';
 import { useLoad } from '../hooks/useLoad';
 import { useSubmit } from '../hooks/useSubmit';
 import { useTenant } from '../tenant-context';
@@ -27,41 +28,46 @@ export function BookingPage() {
   const [serviceTypeId, setServiceTypeId] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
-  const [startTime, setStartTime] = useState(defaultStartInput);
+  const [date, setDate] = useState(defaultDateInput);
+  // Temporary: the time will be picked from the calendar later.
+  const [time, setTime] = useState('09:00');
   const [notes, setNotes] = useState('');
-  const [availability, setAvailability] = useState<Availability>();
   const [booked, setBooked] = useState<Appointment>();
+  const startTime = date && time ? `${date}T${time}` : '';
 
-  const check = useSubmit(async () => {
-    setBooked(undefined);
-    setAvailability(
-      await unwrap(
-        api.GET('/appointments/availability', {
-          params: { ...tenantHeader(tenant.id), query: { dealershipId, serviceTypeId, startTime } },
-        }),
-      ),
-    );
-  });
+  // Every bay and technician of the dealership with their booked time on the chosen day.
+  const schedule = useLoad(
+    async () =>
+      dealershipId && date
+        ? unwrap(
+            api.GET('/appointments/schedule', {
+              params: {
+                ...tenantHeader(tenant.id),
+                query: { dealershipId, date, serviceTypeId: serviceTypeId || undefined },
+              },
+            }),
+          )
+        : undefined,
+    [tenant.id, dealershipId, date, serviceTypeId],
+  );
 
   const book = useSubmit(async () => {
     const appointment = await unwrap(
       api.POST('/appointments', {
         ...params,
-        // datetime-local has no offset, so the API reads it in the tenant timezone.
+        // startTime has no offset, so the API reads it in the tenant timezone.
         body: { dealershipId, serviceTypeId, customerId, vehicleId, startTime, notes: notes || undefined },
       }),
     );
     setBooked(appointment);
-    setAvailability(undefined);
+    schedule.reload();
   });
 
   if (lookups.loading) return <p className="muted">Loading…</p>;
   if (lookups.error || !lookups.data) return <Alert>{lookups.error}</Alert>;
   const { dealerships, serviceTypes, customers, vehicles } = lookups.data;
   const customerVehicles = vehicles.filter((v) => v.customerId === customerId);
-  const serviceType = serviceTypes.find((s) => s.id === serviceTypeId);
-  const canCheck = dealershipId && serviceTypeId && startTime;
-  const canBook = canCheck && customerId && vehicleId;
+  const canBook = dealershipId && serviceTypeId && startTime && customerId && vehicleId;
 
   if (!dealerships.length || !serviceTypes.length || !customers.length) {
     return (
@@ -77,7 +83,7 @@ export function BookingPage() {
   }
 
   return (
-    <div className="grid-2">
+    <div className="booking">
       <form className="card form" onSubmit={onSubmit}>
         <h2>Request an appointment</h2>
         <label>
@@ -124,35 +130,36 @@ export function BookingPage() {
           </select>
         </label>
         <label>
-          Start ({tenant.timezone})
-          <input type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} required />
+          Day ({tenant.timezone})
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        </label>
+        <label>
+          Time
+          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
         </label>
         <label>
           Notes
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         </label>
         <div className="row">
-          <button type="button" className="secondary" disabled={!canCheck || check.pending} onClick={() => void check.run()}>
-            Check availability
-          </button>
           <button disabled={!canBook || book.pending}>Book</button>
         </div>
-        <Alert>{check.error ?? book.error}</Alert>
+        <Alert>{book.error}</Alert>
       </form>
 
       <div>
-        {availability && (
-          <div className="card">
-            <h2>{availability.available ? 'Available' : 'Not available'}</h2>
-            <p className="muted">
-              {formatLocal(availability.startTimeLocal)} → {formatLocal(availability.endTimeLocal)} ({serviceType?.durationMinutes} min)
-            </p>
-            <h3>Free service bays</h3>
-            <ResourceList items={availability.serviceBays} empty="None free for the whole duration" />
-            <h3>Free qualified technicians</h3>
-            <ResourceList items={availability.technicians} empty="None free and qualified" />
-          </div>
-        )}
+        <div className="card">
+          <h2>Availability{date && ` · ${date}`}</h2>
+          {!dealershipId || !date ? (
+            <p className="muted">Choose a dealership and a day to see free bays and technicians.</p>
+          ) : schedule.error ? (
+            <Alert>{schedule.error}</Alert>
+          ) : schedule.data ? (
+            <DayCalendar schedule={schedule.data} />
+          ) : (
+            <p className="muted">Loading…</p>
+          )}
+        </div>
         {booked && (
           <div className="card">
             <Alert kind="success">Appointment confirmed</Alert>
@@ -161,17 +168,6 @@ export function BookingPage() {
         )}
       </div>
     </div>
-  );
-}
-
-function ResourceList({ items, empty }: { items: { id: string; name: string }[]; empty: string }) {
-  if (!items.length) return <p className="muted">{empty}</p>;
-  return (
-    <ul>
-      {items.map((i) => (
-        <li key={i.id}>{i.name}</li>
-      ))}
-    </ul>
   );
 }
 

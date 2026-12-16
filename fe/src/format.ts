@@ -10,3 +10,8 @@ export function defaultStartInput(): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
 }
+
+/** Value for <input type="date"> for tomorrow. */
+export function defaultDateInput(): string {
+  return defaultStartInput().slice(0, 10);
+}

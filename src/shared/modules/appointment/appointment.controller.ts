@@ -24,12 +24,15 @@ import { AppointmentView } from './appointment.view';
 import { CancelAppointmentCommand } from './cqrs/commands/cancel-appointment.command';
 import { CreateAppointmentCommand } from './cqrs/commands/create-appointment.command';
 import { CheckAvailabilityQuery } from './cqrs/queries/check-availability.query';
+import { GetDayScheduleQuery } from './cqrs/queries/get-day-schedule.query';
 import { GetAppointmentQuery } from './cqrs/queries/get-appointment.query';
 import { ListAppointmentsQuery } from './cqrs/queries/list-appointments.query';
 import { AppointmentPage } from './dto/appointment-page.dto';
 import { AvailabilityResult } from './dto/availability-result.dto';
 import { CheckAvailabilityDto } from './dto/check-availability.dto';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
+import { DayScheduleResult } from './dto/day-schedule-result.dto';
+import { DayScheduleDto } from './dto/day-schedule.dto';
 import { ListAppointmentsDto } from './dto/list-appointments.dto';
 
 @ApiTags('Appointments')
@@ -70,6 +73,15 @@ export class AppointmentController {
   checkAvailability(@CurrentTenant() tenant: TenantContext, @Query() dto: CheckAvailabilityDto) {
     return this.queryBus.execute(
       new CheckAvailabilityQuery(tenant, dto.dealershipId, dto.serviceTypeId, dto.startTime),
+    );
+  }
+
+  @Get('schedule')
+  @ApiOperation({ summary: 'Bays and technicians of a dealership with their booked times on one day' })
+  @ApiOkResponse({ type: DayScheduleResult })
+  daySchedule(@CurrentTenant() tenant: TenantContext, @Query() dto: DayScheduleDto) {
+    return this.queryBus.execute(
+      new GetDayScheduleQuery(tenant, dto.dealershipId, dto.date, dto.serviceTypeId),
     );
   }
 

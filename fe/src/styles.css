@@ -107,3 +107,39 @@ tr.cancelled td:nth-last-child(-n + 2) { text-decoration: none; }
 
 .pagination { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .pagination button { padding: 4px 10px; }
+
+.day-calendar { --label-w: 160px; --hour-line: #e9ecf1; font-size: 12px; }
+.cal-row { display: flex; align-items: stretch; height: 28px; margin-bottom: 4px; }
+.cal-label {
+  flex: 0 0 var(--label-w); display: flex; align-items: center; gap: 8px; padding-right: 8px;
+  min-width: 0; cursor: default;
+}
+.cal-short {
+  flex: 0 0 auto; min-width: 28px; padding: 1px 5px; border-radius: 4px; text-align: center;
+  background: var(--info-bg); color: var(--accent); font-size: 11px;
+}
+.cal-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-track {
+  position: relative; flex: 1; border: 1px solid var(--border); border-radius: 4px;
+  background:
+    repeating-linear-gradient(to right, var(--hour-line) 0 1px, transparent 1px calc(100% / 24)),
+    var(--ok-bg);
+}
+.cal-head { height: 18px; margin-bottom: 2px; }
+.cal-head .cal-track { border: none; background: none; }
+.cal-hour { position: absolute; bottom: 0; transform: translateX(-50%); color: var(--muted); font-size: 10px; }
+.cal-hour:first-child { transform: none; }
+.cal-group { margin: 12px 0 6px; color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: .04em; }
+.cal-empty { margin: 0 0 6px; }
+.cal-busy { position: absolute; top: 2px; bottom: 2px; background: var(--accent); opacity: .8; border-radius: 3px; min-width: 2px; }
+.cal-row.unqualified { opacity: .45; }
+.cal-row.unqualified .cal-track { background: repeating-linear-gradient(to right, var(--hour-line) 0 1px, transparent 1px calc(100% / 24)), #f2f4f7; }
+.cal-legend { display: flex; gap: 16px; margin-top: 12px; align-items: center; }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-legend .unqualified { opacity: .6; }
+.cal-swatch { display: inline-block; width: 14px; height: 10px; border-radius: 2px; border: 1px solid var(--border); }
+.cal-swatch.free { background: var(--ok-bg); }
+.cal-swatch.busy { background: var(--accent); opacity: .8; }
+.booking { display: grid; grid-template-columns: minmax(300px, 360px) 1fr; gap: 16px; align-items: start; }
+.booking > .card { margin-bottom: 0; }
+@media (max-width: 900px) { .booking { grid-template-columns: 1fr; } }
