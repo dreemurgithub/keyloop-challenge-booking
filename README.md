@@ -54,6 +54,11 @@ npm run typecheck
 
 The API client (`fe/src/api/client.ts`) is typed from the generated OpenAPI schema using `openapi-fetch`.
 After you change a DTO or entity, run `gen:api` so the frontend picks up the change.
+
+Pages have their own URLs (`react-router`, paths in `fe/src/routes.ts`): `/book`, `/appointments` and
+`/setup/{dealerships,service-types,service-bays,technicians,customers,vehicles}`. List pages keep the
+page number and filters in the query string, e.g. `/appointments?dealershipId=…&page=2`.
+Any static host serving the build must fall back to `index.html` for unknown paths.
 The backend also allows CORS from `http://localhost:3001` (override with `CORS_ORIGINS`), for clients
 that call it directly instead of going through the proxy.
 

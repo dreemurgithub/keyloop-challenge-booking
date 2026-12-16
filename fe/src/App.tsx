@@ -1,22 +1,26 @@
-import { useState } from 'react';
+import { Navigate, NavLink, Route, Routes } from 'react-router';
 import { CreateTenantForm } from './components/CreateTenantForm';
 import { TenantBar } from './components/TenantBar';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { BookingPage } from './pages/BookingPage';
-import { SetupPage } from './pages/SetupPage';
+import { CustomersSetup } from './pages/setup/CustomersSetup';
+import { DealershipsSetup } from './pages/setup/DealershipsSetup';
+import { ServiceBaysSetup } from './pages/setup/ServiceBaysSetup';
+import { ServiceTypesSetup } from './pages/setup/ServiceTypesSetup';
+import { SetupLayout } from './pages/setup/SetupLayout';
+import { TechniciansSetup } from './pages/setup/TechniciansSetup';
+import { VehiclesSetup } from './pages/setup/VehiclesSetup';
+import { paths } from './routes';
 import { useTenants } from './tenant-context';
 
-const tabs = {
-  book: { label: 'Book', Page: BookingPage },
-  appointments: { label: 'Appointments', Page: AppointmentsPage },
-  setup: { label: 'Setup', Page: SetupPage },
-} as const;
-type Tab = keyof typeof tabs;
+const tabs = [
+  { to: paths.book, label: 'Book' },
+  { to: paths.appointments, label: 'Appointments' },
+  { to: paths.setup, label: 'Setup' },
+];
 
 export function App() {
   const { tenant } = useTenants();
-  const [tab, setTab] = useState<Tab>('book');
-  const { Page } = tabs[tab];
 
   return (
     <>
@@ -34,14 +38,28 @@ export function App() {
         ) : (
           <>
             <nav className="tabs">
-              {(Object.keys(tabs) as Tab[]).map((key) => (
-                <button key={key} className={key === tab ? 'active' : ''} onClick={() => setTab(key)}>
-                  {tabs[key].label}
-                </button>
+              {tabs.map((t) => (
+                <NavLink key={t.to} to={t.to}>
+                  {t.label}
+                </NavLink>
               ))}
             </nav>
             {/* key remounts pages when the tenant changes, resetting their state */}
-            <Page key={tenant.id} />
+            <Routes key={tenant.id}>
+              <Route index element={<Navigate to={paths.book} replace />} />
+              <Route path={paths.book} element={<BookingPage />} />
+              <Route path={paths.appointments} element={<AppointmentsPage />} />
+              <Route path={paths.setup} element={<SetupLayout />}>
+                <Route index element={<Navigate to={paths.setupDealerships} replace />} />
+                <Route path={paths.setupDealerships} element={<DealershipsSetup />} />
+                <Route path={paths.setupServiceTypes} element={<ServiceTypesSetup />} />
+                <Route path={paths.setupServiceBays} element={<ServiceBaysSetup />} />
+                <Route path={paths.setupTechnicians} element={<TechniciansSetup />} />
+                <Route path={paths.setupCustomers} element={<CustomersSetup />} />
+                <Route path={paths.setupVehicles} element={<VehiclesSetup />} />
+              </Route>
+              <Route path="*" element={<Navigate to={paths.book} replace />} />
+            </Routes>
           </>
         )}
       </main>

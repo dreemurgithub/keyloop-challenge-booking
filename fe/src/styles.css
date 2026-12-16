@@ -37,11 +37,22 @@ main { padding: 20px 24px; max-width: 1200px; margin: 0 auto; }
 }
 
 .tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
-.tabs button {
-  background: none; color: var(--muted); border: none; border-bottom: 2px solid transparent;
-  border-radius: 0; padding: 8px 14px; font-weight: 500;
+.tabs a {
+  color: var(--muted); border-bottom: 2px solid transparent; padding: 8px 14px;
+  font-weight: 500; text-decoration: none;
 }
-.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+.tabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.setup { display: grid; grid-template-columns: 180px 1fr; gap: 16px; align-items: start; }
+.subnav { display: flex; flex-direction: column; gap: 2px; }
+.subnav a { color: var(--muted); padding: 8px 12px; border-radius: 6px; text-decoration: none; font-weight: 500; }
+.subnav a:hover { background: var(--card); }
+.subnav a.active { color: var(--accent); background: var(--card); border: 1px solid var(--border); }
+.setup-content { max-width: 720px; }
+@media (max-width: 640px) {
+  .setup { grid-template-columns: 1fr; }
+  .subnav { flex-direction: row; flex-wrap: wrap; }
+}
 
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 18px; margin-bottom: 16px; }
 .card.narrow { max-width: 420px; margin: 40px auto; }

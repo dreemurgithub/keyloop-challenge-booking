@@ -1,18 +1,18 @@
-import { useState } from 'react';
 import { api, tenantHeader, unwrap } from '../api/client';
 import { Alert } from '../components/Alert';
 import { Pagination } from '../components/Pagination';
 import { formatLocal } from '../format';
 import { useLoad } from '../hooks/useLoad';
+import { usePageParam, useSearchParam } from '../hooks/useSearchParam';
 import { useSubmit } from '../hooks/useSubmit';
 import { useTenant } from '../tenant-context';
 
 export function AppointmentsPage() {
   const tenant = useTenant();
   const header = tenantHeader(tenant.id);
-  const [dealershipId, setDealershipId] = useState('');
-
-  const [page, setPage] = useState(1);
+  // Filter and page live in the URL: /appointments?dealershipId=…&page=2
+  const [dealershipId, setDealershipId] = useSearchParam('dealershipId');
+  const [page, setPage] = usePageParam();
 
   const dealerships = useLoad(() => unwrap(api.GET('/dealerships', { params: header })), [tenant.id]);
 
@@ -39,10 +39,7 @@ export function AppointmentsPage() {
         <h2>Appointments</h2>
         <select
           value={dealershipId}
-          onChange={(e) => {
-            setDealershipId(e.target.value);
-            setPage(1);
-          }}
+          onChange={(e) => setDealershipId(e.target.value, ['page'])}
         >
           <option value="">All dealerships</option>
           {dealerships.data?.map((d) => (
