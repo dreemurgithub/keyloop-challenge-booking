@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { dataSourceOptions } from './shared/database/data-source';
 import { DatabaseModule } from './shared/database/database.module';
 import { AppointmentModule } from './shared/modules/appointment/appointment.module';
 import { CustomerModule } from './shared/modules/customer/customer.module';
@@ -13,13 +14,8 @@ import { VehicleModule } from './shared/modules/vehicle/vehicle.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forRoot({
-      type: 'better-sqlite3',
-      database: process.env.DB_PATH ?? 'data/booking.sqlite',
-      autoLoadEntities: true,
-      // Fine for this challenge; a real deployment would use migrations.
-      synchronize: true,
-    }),
+    // Schema is managed by migrations (npm run db:migrate), never synchronize.
+    TypeOrmModule.forRoot({ ...dataSourceOptions, autoLoadEntities: true }),
     CqrsModule.forRoot(),
     DatabaseModule,
     TenantModule,

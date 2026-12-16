@@ -6,9 +6,13 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "start:dev": "npm run build && node dist/main.js",
+    "start:dev": "npm run db:migrate && node --watch -r ts-node/register/transpile-only src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "seed": "npm run build && node dist/seed/seed.js"
+    "seed": "ts-node --transpile-only src/seed/seed.ts",
+    "db:create": "ts-node --transpile-only src/scripts/db-create.ts",
+    "db:migrate": "typeorm-ts-node-commonjs migration:run -d src/shared/database/data-source.ts",
+    "db:revert": "typeorm-ts-node-commonjs migration:revert -d src/shared/database/data-source.ts",
+    "migration:generate": "ts-node --transpile-only src/scripts/migration-generate.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.1",
@@ -30,6 +34,7 @@
     "@types/express": "^5.0.6",
     "@types/luxon": "^3.7.6",
     "@types/node": "^26.6.12",
+    "ts-node": "^10.9.2",
     "typescript": "~5.9"
   }
 }

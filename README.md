@@ -4,11 +4,32 @@ A multi-tenant service-appointment booking API built with NestJS, CQRS, TypeORM 
 
 ```bash
 npm install
-npm run start:dev    # http://localhost:3000, DB at data/booking.sqlite (override with DB_PATH)
+npm run db:create    # create data/booking.sqlite (override with DB_PATH) and apply all migrations
+npm run start:dev    # applies pending migrations, then runs src/main.ts with ts-node in watch mode on :3000
 npm run typecheck
-npm run seed         # demo tenants; skips ones that already exist
+npm run seed         # applies pending migrations, then adds demo tenants that don't exist yet
 npm run seed -- --reset   # wipe the DB first, then seed
 ```
+
+All dev scripts run the TypeScript sources directly through `ts-node`, so there is no build step.
+`npm run build` / `npm start` are only for running the compiled `dist/`.
+
+## Database & migrations
+
+The schema is managed by TypeORM migrations in `src/shared/database/migrations/` (TypeScript).
+`synchronize` is off. Every tool shares one connection config, `src/shared/database/data-source.ts`.
+
+```bash
+npm run db:create                    # create the DB file if missing and apply every migration
+npm run db:create -- --reset         # drop every table, then rebuild from migrations
+npm run db:migrate                   # apply pending migrations
+npm run db:revert                    # undo the last applied migration
+npm run migration:generate           # prompts for a name, diffs entities vs. DB, writes <timestamp>-<Name>.ts
+npm run migration:generate -- AddVehicleColor   # same, with the name given up front
+```
+
+After you change an entity: run `db:migrate` so the DB is current, then `migration:generate`. Review the
+generated file and commit it.
 
 The seed (`src/seed/`) creates three tenants in different timezones: Saigon Motors (Asia/Ho_Chi_Minh),
 London Auto Group (Europe/London) and Pacific Car Care (America/Los_Angeles). Each has dealerships,

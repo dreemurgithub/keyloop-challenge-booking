@@ -18,10 +18,11 @@ import { CreateTechnicianCommand } from '../shared/modules/technician/cqrs/comma
 import { CreateTenantCommand } from '../shared/modules/tenant/cqrs/commands/create-tenant.command';
 import { Tenant } from '../shared/modules/tenant/tenant.entity';
 import { CreateVehicleCommand } from '../shared/modules/vehicle/cqrs/commands/create-vehicle.command';
+import { DB_PATH } from '../shared/database/data-source';
 import { SERVICE_TYPES, TENANTS, TenantSeed } from './seed-data';
 
 /**
- * Seeds demo tenants through the regular command bus, so seeded appointments
+ * Applies pending migrations, then seeds demo tenants through the regular command bus, so seeded appointments
  * obey the same availability rules as real bookings.
  *
  *   npm run seed            # adds tenants that don't exist yet (matched by company name)
@@ -146,16 +147,17 @@ async function seedTenant(bus: CommandBus, seed: TenantSeed, index: number) {
 
 async function main() {
   const reset = process.argv.includes('--reset');
-  const dbPath = process.env.DB_PATH ?? 'data/booking.sqlite';
-  if (dbPath !== ':memory:') mkdirSync(dirname(dbPath), { recursive: true });
+  if (DB_PATH !== ':memory:') mkdirSync(dirname(DB_PATH), { recursive: true });
 
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn', 'log'] });
   try {
     const dataSource = app.get<DataSource>(getDataSourceToken());
     if (reset) {
-      await dataSource.synchronize(true);
+      await dataSource.dropDatabase();
       logger.log('Dropped all data');
     }
+    const applied = await dataSource.runMigrations({ transaction: 'each' });
+    if (applied.length) logger.log(`Applied ${applied.length} migration(s)`);
 
     const existing = new Set((await dataSource.getRepository(Tenant).find()).map((t) => t.companyName));
     const bus = app.get(CommandBus);
