@@ -8,6 +8,26 @@ npm run start:dev    # http://localhost:3000, DB at data/booking.sqlite (overrid
 npm run typecheck
 ```
 
+API docs (Swagger UI): http://localhost:3000/docs. The OpenAPI JSON is at `/docs/json`.
+
+## Frontend (`fe/`)
+
+React + TypeScript + Vite. The dev server runs on http://localhost:3001 and proxies `/api/*` to the
+backend on :3000. Set `API_TARGET` to point the proxy somewhere else.
+
+```bash
+cd fe
+npm install
+npm run dev          # backend must be running on :3000
+npm run gen:api      # regenerate src/api/schema.d.ts from the running backend's Swagger spec
+npm run typecheck
+```
+
+The API client (`fe/src/api/client.ts`) is typed from the generated OpenAPI schema using `openapi-fetch`.
+After you change a DTO or entity, run `gen:api` so the frontend picks up the change.
+The backend also allows CORS from `http://localhost:3001` (override with `CORS_ORIGINS`), for clients
+that call it directly instead of going through the proxy.
+
 ## Tenancy
 
 - `POST /tenants` `{ companyName, timezone }` creates a tenant. `timezone` is an IANA zone, such as `Europe/London`.

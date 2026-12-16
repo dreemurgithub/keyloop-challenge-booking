@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Column, Index } from 'typeorm';
 import { BaseEntity } from './base.entity';
 
@@ -6,6 +7,7 @@ import { BaseEntity } from './base.entity';
  * must be filtered by tenantId; nothing crosses a tenant boundary.
  */
 export abstract class TenantScopedEntity extends BaseEntity {
+  @ApiProperty({ format: 'uuid' })
   @Index()
   @Column({ type: 'varchar', length: 36 })
   tenantId: string;

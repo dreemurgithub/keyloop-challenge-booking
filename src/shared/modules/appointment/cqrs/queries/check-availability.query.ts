@@ -7,20 +7,7 @@ import { addMinutes, parseInTimezone, toLocalIso } from '../../../../time/time';
 import { Dealership } from '../../../dealership/dealership.entity';
 import { ServiceType } from '../../../service-type/service-type.entity';
 import { AvailabilityService } from '../../availability.service';
-
-export interface AvailabilityResult {
-  available: boolean;
-  dealershipId: string;
-  serviceTypeId: string;
-  durationMinutes: number;
-  timezone: string;
-  startTime: Date;
-  endTime: Date;
-  startTimeLocal: string;
-  endTimeLocal: string;
-  serviceBays: { id: string; name: string }[];
-  technicians: { id: string; name: string }[];
-}
+import { AvailabilityResult } from '../../dto/availability-result.dto';
 
 /** Read-only preview of what CreateAppointmentCommand would find. */
 export class CheckAvailabilityQuery extends Query<AvailabilityResult> {
