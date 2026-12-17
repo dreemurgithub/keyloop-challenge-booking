@@ -17,6 +17,30 @@ npm run seed -- --reset   # wipe the DB first, then seed
 All dev scripts run the TypeScript sources directly through `ts-node`, so there is no build step.
 `npm run build` / `npm start` are only for running the compiled `dist/`.
 
+## Generate the demo database
+
+The SQLite file is not committed (`data/` is in `.gitignore`), so generate it after cloning:
+
+```bash
+npm install
+npm run infra:up                     # the seed boots the app context, which connects to Redis
+npm run db:reset                     # create data/booking.sqlite from the migrations (drops existing tables)
+npm run seed                         # add the demo tenants, resources, appointments and payments
+```
+
+`npm run seed -- --reset` does both of the last two steps in one go. To regenerate the demo data later,
+run it again. Without `--reset`, `seed` only adds tenants that don't exist yet, so running it twice is safe.
+
+The seed prints one line per tenant, ending with its id:
+
+```
+[Seed] Saigon Motors (Asia/Ho_Chi_Minh): … appointments (… confirmed, … pending payment, … cancelled, …) – tenant id 3f2c…
+```
+
+Send that id as the `x-tenant-id` header, or pick the tenant in the frontend. `GET /tenants` (no header needed)
+also lists them. See "Database & migrations" below for what the seed creates. To use another file, set
+`DB_PATH` for every command, e.g. `DB_PATH=data/demo.sqlite npm run seed -- --reset`.
+
 ## Infrastructure (Docker)
 
 `docker-compose.yml` runs Redis (for BullMQ) and a single-node Kafka (KRaft, no ZooKeeper).
