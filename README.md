@@ -276,7 +276,6 @@ database, `data/test.sqlite` (`DB_PATH`), so `data/booking.sqlite` is never touc
 
 ```bash
 npm run infra:up       # Redis + Kafka must be up
-npm run pm2:stop       # the tests start their own workers on the same queues and Kafka group
 npm test               # ~1.5 min
 ```
 
@@ -291,8 +290,10 @@ Files run one at a time, in name order (`test/sequencer.js`):
 | `05-worker-crash.spec.ts` | worker-appointment is killed (SIGKILL), the payment still succeeds, and the appointment is confirmed once worker-appointment restarts |
 
 `PayAppointmentCommand` takes an optional `forcedResult` (`success` or `failed`) that the pay job uses instead of a
-random result. Only the tests pass it; the API never does. If a worker from PM2 or `start:worker:dev` is
-running, 04 and 05 stop with an error saying so. `npm test` runs Jest with `--experimental-vm-modules`, because
+random result. Only the tests pass it; the API never does. 04 and 05 start their own workers on the same
+queues and Kafka group as PM2's, so they stop the online PM2 worker apps (`worker-appointment`,
+`worker-payment`) in `beforeAll` and start them again in `afterAll`; the API and the frontend keep running.
+A worker started any other way (`start:worker:dev`) makes them fail with an error saying so. `npm test` runs Jest with `--experimental-vm-modules`, because
 NestJS 12 is ESM-only.
 
 ## Layout

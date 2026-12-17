@@ -12,9 +12,9 @@ export const kafkaClient = () =>
   new Kafka({ clientId: 'booking-tests', brokers: KAFKA_BROKERS, logLevel: logLevel.NOTHING });
 
 /**
- * The tests start their own workers on the real queues and Kafka group. Another worker (PM2, or
- * `start:worker:dev`) would take their jobs and messages and run them against its own database, so
- * fail early when one is running.
+ * The tests start their own workers on the real queues and Kafka group. Another worker would take
+ * their jobs and messages and run them against its own database, so fail early when one is still
+ * running after the PM2 workers were paused (e.g. `npm run start:worker:dev`).
  */
 export async function assertNoOtherWorkers(): Promise<void> {
   const busy: string[] = [];
@@ -45,7 +45,7 @@ export async function assertNoOtherWorkers(): Promise<void> {
   }
   if (busy.length) {
     throw new Error(
-      `Other workers are running: ${busy.join(', ')}. Stop them first (npm run pm2:stop).`,
+      `Other workers are running: ${busy.join(', ')}. Stop them first (e.g. npm run start:worker:dev).`,
     );
   }
 }

@@ -8,6 +8,7 @@ import { WorkerGroup } from '../src/worker/worker-group';
 import { bootApp, TestApp } from './helpers/app';
 import { book, statuses } from './helpers/booking';
 import { assertNoOtherWorkers } from './helpers/infra';
+import { pausePm2Workers } from './helpers/pm2';
 import { WorkerProcess } from './helpers/processes';
 import { capacities, Capacity, freeSlot, seededTenant, vehicles } from './helpers/seeded';
 import { waitFor } from './helpers/wait-for';
@@ -28,7 +29,11 @@ describe('paying an appointment', () => {
   const bookOne = async (): Promise<AppointmentView> =>
     book(t, tenant, capacity, car, await freeSlot(t, tenant, capacity));
 
+  let resumePm2Workers = () => {};
+
   beforeAll(async () => {
+    // PM2's workers would take this file's jobs and Kafka messages: stop them while it runs.
+    resumePm2Workers = pausePm2Workers();
     await assertNoOtherWorkers();
     t = await bootApp();
     tenant = await seededTenant(t.dataSource, 'Saigon Motors');
@@ -40,6 +45,7 @@ describe('paying an appointment', () => {
   afterAll(async () => {
     await Promise.all([paymentWorker.stop(), appointmentWorker.stop()]);
     await t?.close();
+    resumePm2Workers();
   }, 60_000);
 
   it('confirms the appointment after a successful payment', async () => {
