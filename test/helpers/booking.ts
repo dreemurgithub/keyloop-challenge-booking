@@ -71,3 +71,12 @@ export async function statuses(t: TestApp, tenantId: string, appointmentId: stri
   ]);
   return { appointment: appointment.status, payment: payment.status };
 }
+
+/** Hard deletes appointments and their payments (DELETE, not the soft delete of deletedAt). */
+export async function deleteAppointments(t: TestApp, tenantId: string, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  await t.dataSource.transaction(async (m) => {
+    await m.delete(Payment, { tenantId, appointmentId: In(ids) });
+    await m.delete(Appointment, { tenantId, id: In(ids) });
+  });
+}

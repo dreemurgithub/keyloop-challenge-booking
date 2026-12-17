@@ -6,7 +6,7 @@ import { Vehicle } from '../src/shared/modules/vehicle/vehicle.entity';
 import { TenantContext } from '../src/shared/tenancy/tenant-context';
 import { WorkerGroup } from '../src/worker/worker-group';
 import { bootApp, TestApp } from './helpers/app';
-import { book, statuses } from './helpers/booking';
+import { book, deleteAppointments, statuses } from './helpers/booking';
 import { assertNoOtherWorkers } from './helpers/infra';
 import { pausePm2Workers } from './helpers/pm2';
 import { WorkerProcess } from './helpers/processes';
@@ -17,6 +17,7 @@ import { waitFor } from './helpers/wait-for';
  * The whole payment flow with real processes:
  *   PayAppointmentCommand ─BullMQ─▶ worker-payment ─Kafka "Payment"─▶ worker-appointment ─▶ CONFIRMED
  * The pay job is given its result (forcedResult), instead of the random one the API gets.
+ * The appointments it books, and their payments, are hard deleted at the end.
  */
 describe('paying an appointment', () => {
   const paymentWorker = new WorkerProcess(WorkerGroup.Payment);
@@ -26,8 +27,14 @@ describe('paying an appointment', () => {
   let capacity: Capacity;
   let car: Vehicle;
 
-  const bookOne = async (): Promise<AppointmentView> =>
-    book(t, tenant, capacity, car, await freeSlot(t, tenant, capacity));
+  /** Appointments this file booked: deleted in afterAll. */
+  const booked: string[] = [];
+
+  const bookOne = async (): Promise<AppointmentView> => {
+    const appointment = await book(t, tenant, capacity, car, await freeSlot(t, tenant, capacity));
+    booked.push(appointment.id);
+    return appointment;
+  };
 
   let resumePm2Workers = () => {};
 
@@ -44,7 +51,10 @@ describe('paying an appointment', () => {
 
   afterAll(async () => {
     await Promise.all([paymentWorker.stop(), appointmentWorker.stop()]);
-    await t?.close();
+    if (t) {
+      await deleteAppointments(t, tenant.id, booked);
+      await t.close();
+    }
     resumePm2Workers();
   }, 60_000);
 
