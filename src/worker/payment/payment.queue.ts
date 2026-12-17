@@ -1,3 +1,5 @@
+import { PaymentStatus } from '../../shared/modules/payment/payment-status.enum';
+
 export const PAYMENT_QUEUE = 'payment';
 
 /** How many payment jobs one worker process runs at the same time. */
@@ -24,4 +26,12 @@ export type PaymentJobName = (typeof PaymentJobName)[keyof typeof PaymentJobName
 export interface PaymentJobData {
   tenantId: string;
   appointmentId: string;
+  /**
+   * Test only: the result a pay job sets instead of a random one. The API never sets it
+   * (see PayAppointmentCommand).
+   */
+  forcedResult?: PayResult;
 }
+
+/** What a pay request can end in. */
+export type PayResult = PaymentStatus.SUCCESS | PaymentStatus.FAILED;

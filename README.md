@@ -269,6 +269,32 @@ TypeORM's SQLite driver shares one connection. So no booking can commit between 
 availability check and its insert. A multi-instance deployment on Postgres would need row locks or an
 exclusion constraint instead.
 
+## Tests (Jest)
+
+Integration tests in `test/`, against the real Redis and Kafka and real worker processes. They use their own
+database, `data/test.sqlite` (`DB_PATH`), so `data/booking.sqlite` is never touched.
+
+```bash
+npm run infra:up       # Redis + Kafka must be up
+npm run pm2:stop       # the tests start their own workers on the same queues and Kafka group
+npm test               # ~1.5 min
+```
+
+Files run one at a time, in name order (`test/sequencer.js`):
+
+| File | Checks |
+|------|--------|
+| `01-infra.spec.ts` | the Docker containers are healthy, Redis answers, a Kafka message makes a round trip |
+| `02-seed.spec.ts` | `seed --reset` creates every tenant, its resources, appointments in every status with matching payments; a second run adds nothing. The later files book on these tenants |
+| `03-booking.spec.ts` | bookings of one slot get distinct bays and qualified technicians, then `409` (no bay, or no technician); back-to-back is allowed; cancelling frees the slot; no bay or technician is held twice anywhere in the DB |
+| `04-payment.spec.ts` | a successful pay job confirms the appointment through worker-payment → Kafka → worker-appointment; a failed one leaves it pending |
+| `05-worker-crash.spec.ts` | worker-appointment is killed (SIGKILL), the payment still succeeds, and the appointment is confirmed once worker-appointment restarts |
+
+`PayAppointmentCommand` takes an optional `forcedResult` (`success` or `failed`) that the pay job uses instead of a
+random result. Only the tests pass it; the API never does. If a worker from PM2 or `start:worker:dev` is
+running, 04 and 05 stop with an error saying so. `npm test` runs Jest with `--experimental-vm-modules`, because
+NestJS 12 is ESM-only.
+
 ## Layout
 
 ```

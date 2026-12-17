@@ -54,12 +54,14 @@ export class PaymentProcessor extends WorkerHost {
     return event;
   }
 
-  /** Fake payment gateway: answers after PAY_DELAY_MS, failing at random. */
+  /** Fake payment gateway: answers after PAY_DELAY_MS, failing at random unless the job forces a result. */
   private async pay(data: PaymentJobData): Promise<PaymentEvent> {
     const before = await this.payments.find(data);
     if (!this.payments.isOpen(before)) return before;
     await sleep(PAY_DELAY_MS);
-    const result = Math.random() < PAY_FAILURE_RATE ? PaymentStatus.FAILED : PaymentStatus.SUCCESS;
+    const result =
+      data.forcedResult ??
+      (Math.random() < PAY_FAILURE_RATE ? PaymentStatus.FAILED : PaymentStatus.SUCCESS);
     return this.payments.setPayResult(data, result);
   }
 }
