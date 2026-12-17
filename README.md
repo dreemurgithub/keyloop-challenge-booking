@@ -310,3 +310,80 @@ src/worker/       worker processes: groups config, queue producers, processors, 
 ```
 
 Each command or query has its own file, together with its handler.
+
+## AI Collaboration Narrative
+
+The whole project was built with Claude Code (an AI coding agent) in about a day, over a dozen short
+sessions. I wrote the requirements, made the architecture decisions and reviewed each result. The agent wrote
+the code, ran the commands and fixed the problems I pointed out. The git history follows those sessions.
+
+### Strategy: fix the rules first, then work in small slices
+
+- **Rules in `CLAUDE.md` before any code.** The first commit includes a five-line `CLAUDE.md` that the agent
+  reads at the start of every session: NestJS + TypeScript + SQLite, a `tenantId` on every entity, CQRS
+  under `shared/modules/<module>/cqrs`, one command or query per file, and "run typecheck when you finish".
+  These are the decisions I didn't want the agent to make again in each session, and the code follows them
+  throughout.
+- **The core domain first, from the challenge text.** The first prompt was the challenge's core
+  requirements (resource-constrained booking, availability of both a bay and a qualified technician, a
+  persistent appointment), plus my own constraints: tenants have a company name and a timezone, and every
+  entity has `id` (uuid), `createdAt`, `updatedAt` and `deletedAt`. That produced the multi-tenant booking API.
+- **Then one feature per session.** Each later session had a single goal: migration and reset scripts,
+  pagination, URL routing in the frontend, the day-availability calendar, Docker + BullMQ, PM2, the Kafka
+  payment flow, the demo seed, the Jest tests. A narrow prompt gives a diff I can actually review, and a
+  fresh session keeps the agent's context on the task at hand.
+- **I specify the shape, not only the feature.** For infrastructure I told the agent the structure I
+  wanted instead of letting it choose, e.g. for the queues: "`file.service.ts` handles the database,
+  `file.producer.ts` creates the task, `file.process.ts` runs the task by name", job payloads of
+  `tenantId + appointmentId` only, and non-default Redis/Kafka ports so it also runs next to local
+  installs and on Windows. For payments I wrote out the Kafka topic, its message fields, the statuses,
+  the consumer group, the 50% failure rate and the 5-second frontend polling.
+- **Scope kept in check.** I said what *not* to build when that mattered: "set up the queue, but don't
+  add any task for now"; the frontend's add buttons were disabled for a demo build and put back later.
+
+### Verifying and refining the output
+
+I read every diff before committing, and a lot of the iteration was me pushing back on code that worked but
+that I didn't want to keep. Some examples from the history:
+
+- **Architecture violations.** `check-availability.query.ts` called a service directly. I asked the agent
+  to have queries compose other queries instead and to fix every place with the same problem
+  (`update cqrs command`), which led to `find-free-service-bays`, `find-free-qualified-technicians` and
+  `get-day-schedule` as separate queries.
+- **Readability.** The agent's overlap check was one generic SQL-building helper. It was probably
+  correct but hard to read, so I asked for three explicit subqueries.
+- **Over-engineering.** The first worker bootstrap picked its queues from a `WORKER_GROUP` environment
+  variable with a runtime lookup table. I found it strange and asked for hard-coded constants
+  (`APPOINTMENT_QUEUE`, `WorkerGroup`) and one entry file per group in `src/worker/main/`. I also moved the
+  workers out of the API modules into their own `src/worker/` folder, since they run as separate processes.
+- **Questioning, not trusting.** When a build script looked off (`npm run build && npm --prefix fe run build`),
+  I asked whether it was actually correct and made it explicit (`build:all` → `build` + `build:fe`).
+  When the agent added a test-only namespace mechanism to the queue config, I asked what it was for and
+  had it removed in favour of a simpler change.
+- **Real tools over home-made ones.** The first test attempt was a custom runner. I asked for Jest.
+- **Running things myself.** I ran the stack (PM2, Docker, the frontend) and fed real failures back to the
+  agent: a `KafkaJSConnectionError` from the PM2 logs (`fix kafka connect`), and the failing Jest
+  output. When the agent's fix was "stop PM2 by hand before testing", I rejected it: the tests now stop and
+  restart the PM2 workers themselves, and hard-delete the appointments they create (`delete test appointment`).
+- **Docs as part of the change.** I asked for the README to be updated together with the code
+  (`gen:api` being dev-only, how to generate the demo database, Docker ports, PM2), so the instructions
+  match what the code does.
+
+### How the final quality was ensured
+
+- **Typecheck on every change.** `CLAUDE.md` makes `npm run typecheck` the agent's last step in every
+  session, and the frontend has its own typecheck. The frontend API client is typed from the backend's
+  generated OpenAPI schema (`gen:api`), so a DTO change that breaks the frontend fails to compile.
+- **Integration tests against the real system.** The Jest suite runs against real Redis, Kafka and worker
+  processes instead of mocks, because the risky parts are between the processes: double-booking a bay or
+  technician, a payment confirming an appointment through BullMQ → worker-payment → Kafka →
+  worker-appointment, and recovering after the appointment worker is killed with `SIGKILL`. The tests use
+  their own database file, so the demo data stays as it is.
+- **Deterministic tests without changing behaviour.** The pay job's 50% random result is overridden only in
+  tests, through an optional `forcedResult` the API never sends.
+- **Rules that make bugs harder to write.** Tenant isolation lives in shared code (`TenantScopedEntity`,
+  `TenantGuard`, `findInTenantOrFail`), write transactions run one at a time through `UnitOfWork`, and every
+  payment write is a single guarded `UPDATE`, so the correctness rules don't depend on each new handler
+  getting them right.
+- **Manual demo check.** The seed creates three tenants in different timezones with appointments in every
+  status, and I went through the booking and payment flows in the frontend before each commit.
