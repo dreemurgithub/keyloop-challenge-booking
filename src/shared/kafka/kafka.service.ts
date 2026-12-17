@@ -10,6 +10,8 @@ export class KafkaService implements OnModuleDestroy {
     clientId: KAFKA_CLIENT_ID,
     brokers: KAFKA_BROKERS,
     logLevel: logLevel.WARN,
+    // Waits ~1 min for the broker (e.g. Kafka still starting next to the workers) before giving up.
+    retry: { retries: 10, initialRetryTime: 500, maxRetryTime: 10_000 },
   });
   private producer?: Promise<Producer>;
   private readonly consumers: Consumer[] = [];

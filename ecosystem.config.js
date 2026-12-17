@@ -15,6 +15,8 @@ const worker = {
   max_memory_restart: '500M',
   // Lets BullMQ finish the jobs in progress before PM2 kills the process.
   kill_timeout: 30000,
+  // A worker that fails to start (Kafka/Redis not ready) exits; retry with growing delays.
+  exp_backoff_restart_delay: 1000,
 };
 
 module.exports = {
