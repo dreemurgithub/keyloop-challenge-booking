@@ -702,6 +702,29 @@ export interface components {
              */
             requestTime: 1 | 2 | 3;
         };
+        PaymentView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            deletedAt: string | null;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            appointmentId: string;
+            /** @enum {string} */
+            status: "pending" | "failed" | "reject" | "success";
+            /**
+             * @description Starts at 1, +1 for each wait. At 3 the payment is rejected.
+             * @enum {number}
+             */
+            requestTime: 1 | 2 | 3;
+            /** @description A pay / wait / reject job is still waiting or running. pay answers 409 until it is false. */
+            processing: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -1524,7 +1547,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Payment"];
+                    "application/json": components["schemas"]["PaymentView"];
                 };
             };
             /** @description Validation failed or tenant header missing/invalid */

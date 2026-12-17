@@ -17,9 +17,20 @@ export class PaymentProducer {
    * the same task can be queued again, e.g. pay after a failed payment.
    */
   async enqueue(name: PaymentJobName, data: PaymentJobData, options?: JobsOptions): Promise<void> {
-    await this.queue.add(name, data, {
-      deduplication: { id: `${name}:${data.tenantId}:${data.appointmentId}` },
-      ...options,
-    });
+    await this.queue.add(name, data, { deduplication: { id: dedupId(name, data) }, ...options });
   }
+
+  /**
+   * Whether a job of any of `names` is still waiting or running for the appointment. The worker
+   * writes the payment before it publishes it, so a job can still be running after the payment
+   * changed: until it finishes, enqueue of the same name is dropped.
+   */
+  async isQueued(names: PaymentJobName[], data: PaymentJobData): Promise<boolean> {
+    const ids = await Promise.all(names.map((name) => this.queue.getDeduplicationJobId(dedupId(name, data))));
+    return ids.some((id) => id !== null);
+  }
+}
+
+function dedupId(name: PaymentJobName, { tenantId, appointmentId }: PaymentJobData): string {
+  return `${name}:${tenantId}:${appointmentId}`;
 }

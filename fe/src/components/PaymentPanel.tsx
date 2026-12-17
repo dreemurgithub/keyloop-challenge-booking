@@ -9,6 +9,7 @@ const OPEN: PaymentStatus[] = ['pending', 'failed'];
 /** requestTime starts at 1; the wait that reaches 3 rejects the payment. */
 const MAX_REQUEST_TIME = 3;
 const POLL_MS = 5000;
+const PROCESSING_POLL_MS = 1000;
 
 type Action = 'pay' | 'wait' | 'reject';
 
@@ -34,7 +35,9 @@ export function PaymentPanel({
     queryFn: () => unwrap(api.GET('/appointments/{id}/payment', { params })),
     refetchInterval: (query) => {
       const data = query.state.data;
-      return !data || OPEN.includes(data.status) ? POLL_MS : false;
+      if (data && !OPEN.includes(data.status)) return false;
+      // While a job is finishing, check again sooner so the buttons come back quickly.
+      return data?.processing ? PROCESSING_POLL_MS : POLL_MS;
     },
   });
 
@@ -67,7 +70,10 @@ export function PaymentPanel({
 
   const open = OPEN.includes(data.status);
   const inProgress = open && sent !== undefined && snapshot(data) === sent.from;
-  const busy = send.isPending || inProgress;
+  // The last job can still be finishing after the payment changed (e.g. just failed): pay would be
+  // refused until it is done, so keep the buttons disabled meanwhile.
+  const processing = open && data.processing;
+  const busy = send.isPending || inProgress || processing;
   const lastWait = data.requestTime + 1 >= MAX_REQUEST_TIME;
 
   return (
@@ -87,7 +93,10 @@ export function PaymentPanel({
           Waiting for payment · request {data.requestTime} of {MAX_REQUEST_TIME}
         </p>
       ) : data.status === 'failed' ? (
-        <Alert>The payment failed. Please try again.</Alert>
+        <Alert>
+          The payment failed.{' '}
+          {processing ? <span className="muted">Finishing the last request…</span> : 'Please try again.'}
+        </Alert>
       ) : data.status === 'success' ? (
         <Alert kind="success">Paid. The appointment is confirmed.</Alert>
       ) : (

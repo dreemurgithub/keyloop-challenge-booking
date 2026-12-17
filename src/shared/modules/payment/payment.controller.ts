@@ -15,6 +15,7 @@ import { RejectPaymentCommand } from './cqrs/commands/reject-payment.command';
 import { WaitPaymentCommand } from './cqrs/commands/wait-payment.command';
 import { GetPaymentQuery } from './cqrs/queries/get-payment.query';
 import { Payment } from './payment.entity';
+import { PaymentView } from './payment.view';
 
 /**
  * Payment of an appointment. pay / wait / reject only queue a job on the payment queue and answer
@@ -31,7 +32,7 @@ export class PaymentController {
 
   @Get()
   @ApiOperation({ summary: 'Payment of an appointment (poll it while pending or failed)' })
-  @ApiOkResponse({ type: Payment })
+  @ApiOkResponse({ type: PaymentView })
   get(@CurrentTenant() tenant: TenantContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.queryBus.execute(new GetPaymentQuery(tenant, id));
   }
@@ -45,7 +46,9 @@ export class PaymentController {
       'success (the appointment is confirmed) or failed (pay again), at random.',
   })
   @ApiAcceptedResponse({ type: Payment })
-  @ApiConflictResponse({ description: 'The payment is already success or reject' })
+  @ApiConflictResponse({
+    description: 'The payment is already success or reject, or the last pay job is still in flight',
+  })
   pay(@CurrentTenant() tenant: TenantContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.commandBus.execute(new PayAppointmentCommand(tenant, id));
   }
